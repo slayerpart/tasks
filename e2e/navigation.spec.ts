@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { openFirstList } from "./app.ts";
 
 const listsHeading = { level: 1, name: "Lists" } as const;
@@ -73,4 +73,49 @@ test("Enter on a focused list opens it", async ({ page, hasTouch }) => {
   await page.keyboard.press("Enter");
 
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+});
+
+/** True when the focus is on the screen with this title and the screen shows no focus ring. */
+function screenFocusIsHidden(page: Page, title: string): Promise<boolean> {
+  return page.evaluate((name) => {
+    const screen = document.activeElement;
+    const heading = screen?.querySelector("h1");
+    return (
+      screen?.tagName === "SECTION" &&
+      heading?.textContent === name &&
+      !screen.matches(":focus-visible") &&
+      getComputedStyle(heading).outlineStyle === "none"
+    );
+  }, title);
+}
+
+test("after a page load, the screen has the focus without a focus ring", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  expect(await screenFocusIsHidden(page, "Lists")).toBe(true);
+
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  expect(await screenFocusIsHidden(page, "Settings")).toBe(true);
+
+  await openFirstList(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  expect(await screenFocusIsHidden(page, "Tasks")).toBe(true);
+});
+
+test("after a page load, a keyboard user sees the focus ring again", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "Touch screens have no keyboard.");
+  await page.goto("/");
+  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("link", { name: "Tasks", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).not.toHaveCSS(
+    "outline-style",
+    "none",
+  );
 });

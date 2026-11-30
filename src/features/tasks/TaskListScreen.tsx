@@ -11,6 +11,7 @@ import type { MutationId, TaskId, TaskList } from "../../model/types.ts";
 import { Menu, type MenuItem } from "../../ui/Menu.tsx";
 import { MoreIcon } from "../../ui/MoreIcon.tsx";
 import { rowSpring } from "../../ui/motion.ts";
+import { takeStartFocus } from "../../ui/start-focus.ts";
 import { useInputMode } from "../../ui/use-input-mode.ts";
 import { DraftRow } from "../rows/DraftRow.tsx";
 import { fromPortal, isTyping } from "../rows/events.ts";
@@ -128,7 +129,9 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
 
   // At the start, the focus is in the screen, so its shortcuts work at once.
   useEffect(() => {
-    if (document.activeElement === document.body) screenRef.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body && screenRef.current !== null) {
+      takeStartFocus(screenRef.current);
+    }
   }, []);
 
   useEffect(() => {

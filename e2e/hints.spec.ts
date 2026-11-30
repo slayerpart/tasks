@@ -73,7 +73,12 @@ test("on a phone, the tips stay behind the tasks", async ({ page, hasTouch }) =>
   const row = await page.getByRole("listitem").filter({ hasText: "Eggs" }).boundingBox();
   if (row === null) throw new Error("The row has no layout.");
   // Paint order is also hit-test order. The tips let touches through, so they get hits here.
-  await page.addStyleTag({ content: "[aria-label='Tips'] { pointer-events: auto !important; }" });
+  // The content security policy blocks a style tag, but not a change of the style.
+  await page.evaluate(() => {
+    for (const tips of document.querySelectorAll<HTMLElement>("[aria-label='Tips']")) {
+      tips.style.setProperty("pointer-events", "auto", "important");
+    }
+  });
 
   const hit = await page.evaluate(
     ([x, y]) => {

@@ -19,6 +19,7 @@ import { displayLists, heatAt, type DisplayList } from "../../model/selectors.ts
 import type { ListId, MutationId } from "../../model/types.ts";
 import { rowSpring } from "../../ui/motion.ts";
 import { ScreenLeavingContext } from "../../ui/screen-leaving.ts";
+import { takeStartFocus } from "../../ui/start-focus.ts";
 import { useInputMode } from "../../ui/use-input-mode.ts";
 import type { MenuItem } from "../../ui/Menu.tsx";
 import { DraftRow } from "../rows/DraftRow.tsx";
@@ -160,7 +161,8 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
           );
     // No scroll: the screen gets back the scroll position that it had, so the list is where
     // the user left it. Its row may still move in, so a scroll now could go to a wrong place.
-    (target ?? screenRef.current)?.focus({ preventScroll: true });
+    const element = target ?? screenRef.current;
+    if (element != null) takeStartFocus(element);
   });
   useEffect(() => {
     focusAtStart();

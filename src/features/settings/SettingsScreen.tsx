@@ -13,6 +13,7 @@ import {
 } from "../../sync/sync-context.tsx";
 import buttons from "../../ui/buttons.module.css";
 import { Dialog } from "../../ui/Dialog.tsx";
+import { takeStartFocus } from "../../ui/start-focus.ts";
 import rows from "../rows/rows.module.css";
 import styles from "./SettingsScreen.module.css";
 
@@ -48,8 +49,8 @@ export function SettingsScreen() {
 
   // A new screen takes the focus, so screen readers tell about it.
   const focusAtStart = useEffectEvent(() => {
-    if (document.activeElement === document.body) {
-      screenRef.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body && screenRef.current !== null) {
+      takeStartFocus(screenRef.current);
     }
   });
   useEffect(() => {

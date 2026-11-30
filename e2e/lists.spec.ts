@@ -177,7 +177,17 @@ test("a rest of the mouse between two lists opens a gap, and a click adds a list
 }) => {
   test.skip(hasTouch, "Touch screens spread two fingers instead.");
   await addLists(page, ["Groceries"]);
-  const row = await page.getByRole("listitem").first().boundingBox();
+  const rows = page.getByRole("list", { name: "Lists" }).getByRole("listitem");
+  // The rows move into their places after the new list. The line is there only after that.
+  await expect
+    .poll(async () => {
+      const [first, second] = await rows.evaluateAll((items) =>
+        items.slice(0, 2).map((item) => item.getBoundingClientRect()),
+      );
+      return first !== undefined && second !== undefined && Math.round(second.top - first.bottom);
+    })
+    .toBe(0);
+  const row = await rows.first().boundingBox();
   if (row === null) throw new Error("The row has no layout.");
   const line = { x: row.x + row.width / 2, y: row.y + row.height };
 
