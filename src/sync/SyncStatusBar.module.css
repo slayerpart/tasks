@@ -27,10 +27,16 @@
 }
 
 .text {
+  /* The old and the new text share one place while they fade. */
+  display: grid;
   margin: 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
   text-align: center;
+}
+
+.text > * {
+  grid-area: 1 / 1;
 }
 
 .action {

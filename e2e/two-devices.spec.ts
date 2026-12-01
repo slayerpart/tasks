@@ -133,6 +133,64 @@ test("the changes of one device show on the other device of the account", async 
   await expect.poll(() => readTasks(other)).toEqual(["Oat milk"]);
 });
 
+test("a task that comes from the other device lights up one time", async ({
+  page,
+  other,
+}, testInfo) => {
+  const email = uniqueEmail("ada", testInfo.project.name);
+  await openLists(page);
+  await addList(page, "Groceries");
+  await listLink(page, "Groceries").click();
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.keyboard.type("Milk");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Lists" }).click();
+  await signInFromLists(page, email);
+  await synced(page);
+  await openLists(other);
+  await signInFromLists(other, email);
+  await synced(other);
+  // A click while the screen still comes in does not open the list. See the report.
+  await expect(other.locator("[data-phase]")).toHaveCount(0);
+  await listLink(other, "Groceries").click();
+  await expect.poll(() => readTasks(other)).toEqual(["Milk"]);
+  // The pulse is short. The page itself records each task row that lights up.
+  await other.evaluate(() => {
+    const pulsed: string[] = [];
+    Object.assign(window, { pulsed });
+    new MutationObserver(() => {
+      for (const row of document.querySelectorAll("li")) {
+        const lit = row
+          .getAnimations({ subtree: true })
+          .some(
+            (animation) =>
+              animation instanceof CSSAnimation && animation.animationName.includes("pulse"),
+          );
+        const title = row.querySelector("input")?.getAttribute("aria-label");
+        if (lit && title != null && !pulsed.includes(title)) pulsed.push(title);
+      }
+    }).observe(document.body, { subtree: true, childList: true });
+  });
+
+  await listLink(page, "Groceries").click();
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.keyboard.type("Bread");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await synced(page);
+  // The second device syncs again when it is online again, so the test need not wait 30 s.
+  await other.evaluate(() => {
+    window.dispatchEvent(new Event("online"));
+  });
+
+  // A new task from the "Add task" button is at the top.
+  await expect.poll(() => readTasks(other)).toEqual(["Bread", "Milk"]);
+  await expect
+    .poll(() => other.evaluate(() => (window as unknown as { pulsed: string[] }).pulsed))
+    .toEqual(["Bread"]);
+});
+
 test("changes that two devices make offline meet when they are online again", async ({
   page,
   other,

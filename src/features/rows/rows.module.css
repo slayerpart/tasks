@@ -171,6 +171,8 @@
 
 .list {
   position: relative;
+  /* The stacking order of the rows stays inside the list. */
+  isolation: isolate;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -193,8 +195,14 @@
   color: var(--row-text);
   transition:
     background-color 120ms ease-out,
+    color 280ms ease-out,
     scale 160ms ease-out,
     box-shadow 160ms ease-out;
+}
+
+/* A completed task moves down under the open tasks, not over them. */
+.row[data-kind="open"] {
+  z-index: 1;
 }
 
 /* A row that the user drags lifts above the others. */
@@ -349,15 +357,34 @@ a.title {
 /* The number of open tasks in a list. */
 .count {
   flex: none;
+  /* The old and the new number share one place while they roll. */
+  display: inline-grid;
+  justify-items: end;
+  block-size: 1lh;
   padding-inline: 0.5rem;
+  overflow: hidden;
   font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.row[data-kind="completed"] .title {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
+.count > * {
+  grid-area: 1 / 1;
+}
+
+/* A line, not a text decoration, so it can draw from the start of the title to its end. */
+.row[data-kind="completed"] .titleText {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 2px;
+}
+
+.row[data-completing] .titleText {
+  animation: strike 240ms ease-out both;
+}
+
+@keyframes strike {
+  from {
+    background-size: 0 2px;
+  }
 }
 
 .titleInput {
@@ -428,6 +455,51 @@ a.title {
 
 .check:checked + .checkMark {
   opacity: 1;
+}
+
+.row[data-completing] .checkMark path {
+  stroke-dasharray: 1;
+  animation: draw 200ms ease-out both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* A row lights up one time, for example after an undo. The text color suits every surface. */
+.pulse {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  animation: pulse 700ms ease-out;
+}
+
+@keyframes pulse {
+  25% {
+    opacity: 0.28;
+  }
+}
+
+/* Tells that a completed task went below the bottom edge. */
+.doneBelow {
+  position: fixed;
+  z-index: 2;
+  inset-inline: 0;
+  inset-block-end: calc(1rem + var(--status-bar-size, env(safe-area-inset-bottom)));
+  inline-size: fit-content;
+  margin: 0 auto;
+  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  background: var(--color-completed-surface);
+  color: var(--color-completed-text);
+  box-shadow: 0 0.25rem 0.75rem oklch(0% 0 0 / 0.2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .delete {
@@ -552,6 +624,36 @@ a.title {
   pointer-events: none;
 }
 
+/* A list without open tasks. It sits where the tips sit. */
+.allDone {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 2rem 1.25rem;
+  color: var(--color-completed-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.allDone svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.allDone[data-mode="touch"] {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 100lvh;
+  padding-block: 0;
+  pointer-events: none;
+}
+
 .visuallyHidden {
   position: absolute;
   inline-size: 1px;
@@ -620,6 +722,10 @@ a.title {
 
   .row[data-dragging] {
     scale: none;
+  }
+
+  .row[data-completing] :is(.titleText, .checkMark path) {
+    animation: none;
   }
 
   .pullContent {

@@ -80,10 +80,10 @@ test("acts on input at once while rows are still animating", async ({ page }) =>
   const now = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(now + 1000);
 
-  // Milk starts its move to the bottom. The next keys act during that animation.
+  // Milk stays in its place for 280 ms, then starts its move to the bottom. The focus is on
+  // Bread now, and the next key acts during that animation.
   await page.keyboard.press("x");
-  await page.clock.runFor(50);
-  await page.keyboard.press("ArrowUp");
+  await page.clock.runFor(280 + 50);
   await page.keyboard.press("x");
   const tasksDuringAnimation = await readTasks(page);
   const milkTransform = await page
@@ -91,12 +91,135 @@ test("acts on input at once while rows are still animating", async ({ page }) =>
     .filter({ has: page.getByRole("checkbox", { name: "Milk" }) })
     .evaluate((row) => getComputedStyle(row).transform);
 
+  // Bread stays in its place for now.
   expect(tasksDuringAnimation).toEqual([
-    { title: "Bread", done: false },
-    { title: "Eggs", done: true },
+    { title: "Bread", done: true },
+    { title: "Eggs", done: false },
     { title: "Milk", done: true },
   ]);
   expect(milkTransform).not.toBe("none");
+});
+
+test("a completed task stays in its place for a moment, then moves below the open tasks", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.reload();
+  await addTasks(page, ["Milk", "Bread", "Eggs"]);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1000);
+
+  // A swipe needs real time, so the test uses the check box, which is there on every device.
+  await page.getByRole("checkbox", { name: "Bread" }).dispatchEvent("click");
+  await page.clock.runFor(200);
+  expect(await readTasks(page)).toEqual([
+    { title: "Milk", done: false },
+    { title: "Bread", done: true },
+    { title: "Eggs", done: false },
+  ]);
+
+  await page.clock.runFor(100);
+  expect(await readTasks(page)).toEqual([
+    { title: "Milk", done: false },
+    { title: "Eggs", done: false },
+    { title: "Bread", done: true },
+  ]);
+});
+
+test("a completed task moves down under the open tasks, not over them", async ({ page }) => {
+  await page.clock.install();
+  await page.reload();
+  await addTasks(page, ["Milk", "Bread", "Eggs"]);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1000);
+
+  await page.getByRole("checkbox", { name: "Milk" }).dispatchEvent("click");
+  // The hold ends, and Milk is on its way down, over the place of Bread or Eggs.
+  await page.clock.runFor(280 + 60);
+  const milk = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { name: "Milk" }) });
+  const hit = await milk.evaluate((row) => {
+    const box = row.getBoundingClientRect();
+    const element = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return {
+      moving: getComputedStyle(row).transform !== "none",
+      on: element?.closest("li")?.querySelector("input")?.getAttribute("aria-label") ?? null,
+    };
+  });
+
+  expect(hit.moving).toBe(true);
+  expect(["Bread", "Eggs"]).toContain(hit.on);
+});
+
+test("a mark tells that a completed task went below the bottom edge", async ({
+  page,
+  hasTouch,
+}) => {
+  const width = page.viewportSize()?.width ?? 390;
+  await page.setViewportSize({ width, height: 420 });
+  await addTasks(page, ["A", "B", "C", "D", "E", "F", "G", "H"]);
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect(page.getByText("↓ Completed")).toHaveCount(0);
+
+  await toggleTask(page, hasTouch, "A");
+
+  await expect(page.getByText("↓ Completed")).toBeVisible();
+  await expect(page.getByText("↓ Completed")).toHaveCount(0);
+});
+
+test("no mark shows when the completed task stays in view", async ({ page, hasTouch }) => {
+  await addTasks(page, ["A", "B"]);
+
+  await toggleTask(page, hasTouch, "A");
+
+  await expectTasks(page, [
+    { title: "B", done: false },
+    { title: "A", done: true },
+  ]);
+  await page.waitForTimeout(300);
+  await expect(page.getByText("↓ Completed")).toHaveCount(0);
+});
+
+test("X completes one task after the other", async ({ page, hasTouch }) => {
+  test.skip(hasTouch, "Phones have no keyboard shortcuts.");
+  await addTasks(page, ["Milk", "Bread", "Eggs", "Tea"]);
+  await page.getByRole("button", { name: "Edit Milk" }).focus();
+
+  await page.keyboard.press("x");
+  await page.keyboard.press("x");
+  await page.keyboard.press("x");
+
+  await expectTasks(page, [
+    { title: "Tea", done: false },
+    { title: "Eggs", done: true },
+    { title: "Bread", done: true },
+    { title: "Milk", done: true },
+  ]);
+  await expect(page.getByRole("button", { name: "Edit Tea" })).toBeFocused();
+});
+
+test("completing the last open task shows that all tasks are done, also after a reload", async ({
+  page,
+  hasTouch,
+}) => {
+  // The visible text. Screen readers also hear it from the live region.
+  const allDone = page
+    .getByText("All done", { exact: true })
+    .and(page.locator(":not([role='status'] *)"));
+  await addTasks(page, ["Milk", "Bread"]);
+  await toggleTask(page, hasTouch, "Milk");
+  await expect(allDone).toHaveCount(0);
+
+  await toggleTask(page, hasTouch, "Bread");
+
+  await expect(allDone).toBeVisible();
+  await expect(page.getByRole("list", { name: "Tips" }).getByRole("listitem")).toHaveCount(0);
+
+  await page.reload();
+  await expect(allDone).toBeVisible();
 });
 
 test("a row that leaves cannot be reached during its exit animation", async ({

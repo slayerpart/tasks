@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { transitionDone } from "./app.ts";
 import { longPressDrag, pull, spreadApart, swipe } from "./gestures.ts";
 
 const listsHeading = { level: 1, name: "Lists" } as const;
@@ -202,6 +203,84 @@ test("a rest of the mouse between two lists opens a gap, and a click adds a list
   await expect
     .poll(() => readLists(page))
     .toEqual(["Groceries: 0 open tasks", "Work: 0 open tasks", "Tasks: 0 open tasks"]);
+});
+
+/** The number that the row of the list shows. Screen readers get it from the description. */
+function visibleCount(page: Page, title: string): Promise<string> {
+  return link(page, title).evaluate((element) => element.nextElementSibling?.textContent ?? "");
+}
+
+test("a list without open tasks shows no number, but screen readers hear 0", async ({ page }) => {
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("0 open tasks");
+  expect(await visibleCount(page, "Tasks")).toBe("");
+});
+
+test("a count that changed on the list screen rolls to its new number after the way back", async ({
+  page,
+}) => {
+  await addTasksTo(page, "Tasks", ["Milk", "Bread"]);
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("2 open tasks");
+  await link(page, "Tasks").click();
+  // The lists screen leaves. Only the new lists screen after the way back counts.
+  await transitionDone(page);
+  // Record each number that the new lists screen shows for the list, from its first render.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenCounts: seen });
+    const record = () => {
+      const anchor = [...document.querySelectorAll("a")].find(
+        (element) => element.textContent === "Tasks" && element.closest("li") !== null,
+      );
+      const text = anchor?.nextElementSibling?.textContent;
+      if (text !== undefined && text !== seen.at(-1)) seen.push(text);
+    };
+    new MutationObserver(record).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await page.getByRole("checkbox", { name: "Milk" }).dispatchEvent("click");
+
+  await page.getByRole("link", { name: "Lists" }).click();
+
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("1 open task");
+  await expect.poll(() => visibleCount(page, "Tasks")).toBe("1");
+  const seen = await page.evaluate(
+    () => (window as unknown as { seenCounts: string[] }).seenCounts,
+  );
+  // The old number shows first, and then the new one rolls in. During the roll, both show.
+  expect(seen[0]).toBe("2");
+  expect(seen.at(-1)).toBe("1");
+});
+
+test("a list that an undo brings back lights up", async ({ page }) => {
+  await addLists(page, ["Groceries"]);
+  if (!(await page.getByRole("button", { name: "Actions for Groceries" }).isVisible())) {
+    await link(page, "Groceries").hover();
+  }
+  await page.getByRole("button", { name: "Actions for Groceries" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(toast(page)).toContainText("Deleted “Groceries”");
+
+  // The pulse is short. The page reads the animations in the frame after the undo.
+  const animations = await page.evaluate(() => {
+    document.querySelector<HTMLElement>("[data-toast] button")?.click();
+    return new Promise<string[]>((resolve) => {
+      requestAnimationFrame(() => {
+        const row = [...document.querySelectorAll("li")].find((item) =>
+          item.textContent.includes("Groceries"),
+        );
+        resolve(
+          (row?.getAnimations({ subtree: true }) ?? []).map((animation) =>
+            animation instanceof CSSAnimation ? animation.animationName : "",
+          ),
+        );
+      });
+    });
+  });
+
+  expect(animations.some((name) => name.includes("pulse"))).toBe(true);
 });
 
 test("the title of a new list and of a renamed list starts where the list titles start", async ({

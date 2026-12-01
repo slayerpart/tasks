@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SessionUser } from "./http.ts";
 import { MismatchDialog } from "./MismatchDialog.tsx";
@@ -107,7 +108,18 @@ export function SyncStatusBar({ onSignIn, onSettingsScreen }: SyncStatusBarProps
       {view !== null && (
         <div ref={barRef} className={styles["bar"]} data-attention={view.attention || undefined}>
           <p id={textId} className={styles["text"]}>
-            {view.text}
+            {/* A new text fades in over the old one, so the bar does not flicker. */}
+            <AnimatePresence initial={false}>
+              <motion.span
+                key={view.text}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
+              >
+                {view.text}
+              </motion.span>
+            </AnimatePresence>
           </p>
           {action !== null && (
             <button

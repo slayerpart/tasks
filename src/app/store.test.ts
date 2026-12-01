@@ -185,6 +185,32 @@ describe("undo", () => {
     expect(titles(await local.load())).toEqual([["Home"], ["Milk"]]);
   });
 
+  it("tells about the lists and tasks that a reload changed, but not about own changes", async () => {
+    const local = createMemoryLocalStore();
+    const store = await openAppStore(local);
+    await store.idle();
+    const listId = visibleLists(store.getSnapshot().state)[0]?.id;
+    if (listId === undefined) throw new Error("Setup failed.");
+    const listener = vi.fn();
+    store.onRemoteChange(listener);
+
+    await store.exclusive(async (device, reload) => {
+      const saved = (await device.load()).lists.get(listId);
+      if (saved === undefined) throw new Error("Setup failed.");
+      await device.confirmPull(
+        0,
+        { kind: "ok", version: 1, lastSeq: 0, lists: [{ ...saved, title: "Home" }], tasks: [] },
+        { id: "user-a", email: "a@example.com" },
+      );
+      // An own change that is not saved yet is in the state before and after the reload.
+      store.dispatch(commands.createTask(store.getSnapshot().state, context, listId, 0, "Milk"));
+      await reload();
+    });
+    await store.exclusive((_, reload) => reload());
+
+    expect(listener.mock.calls).toEqual([[{ listIds: [listId], taskIds: [] }]]);
+  });
+
   it("goes on saving after a task on the device data fails", async () => {
     const local = createMemoryLocalStore();
     const store = await openAppStore(local);

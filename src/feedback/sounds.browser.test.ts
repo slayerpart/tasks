@@ -6,6 +6,7 @@ it("plays every sound without an error", () => {
   const sounds = createWebAudioSounds();
   const all = [
     "complete",
+    "allDone",
     "uncomplete",
     "delete",
     "add",

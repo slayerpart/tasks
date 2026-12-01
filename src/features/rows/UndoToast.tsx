@@ -108,6 +108,17 @@ function ToastCard({
           {toast.message}
         </motion.span>
       </AnimatePresence>
+      {/*
+        The time that is left for the undo. A pause gives the toast its full time again, so the
+        line is full during a pause and starts again after it.
+      */}
+      <span
+        key={`${toast.mutationId}-${String(paused)}`}
+        className={styles["timeLeft"]}
+        data-paused={paused || undefined}
+        style={{ "--toast-time": `${String(toastDurationMs)}ms` }}
+        aria-hidden="true"
+      />
       <button
         type="button"
         className={styles["undo"]}

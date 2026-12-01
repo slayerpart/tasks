@@ -12,7 +12,10 @@ export type DisplayTask =
   | { readonly kind: "completed"; readonly task: Task };
 
 /** Sorts by order key. Equal keys from two offline devices fall back to the ID. */
-function byOrder(a: { order: OrderKey; id: string }, b: { order: OrderKey; id: string }): number {
+export function byOrder(
+  a: { order: OrderKey; id: string },
+  b: { order: OrderKey; id: string },
+): number {
   return compareKeys(a.order, b.order) || compareKeys(a.id, b.id);
 }
 

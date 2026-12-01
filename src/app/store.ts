@@ -1,4 +1,5 @@
 import { applyMutation } from "../model/apply.ts";
+import { changesBetween, type StateChanges } from "../model/changes.ts";
 import {
   browserCommandContext,
   createList,
@@ -30,6 +31,11 @@ export interface AppStore {
   readonly undo: (mutationId?: MutationId) => Undone | null;
   /** Calls the listener after each change of the user, also an undo. */
   readonly onLocalChange: (listener: () => void) => () => void;
+  /**
+   * Calls the listener with the lists and tasks that a reload added or changed, for example
+   * after a pull. The changes of the user on this device are not part of them.
+   */
+  readonly onRemoteChange: (listener: (changes: StateChanges) => void) => () => void;
   /**
    * Runs a task on the device data after all earlier saves and before later ones, for example
    * a pull. `reload` shows the data of the device again, with the changes that still wait to
@@ -69,6 +75,7 @@ export async function openAppStore(
   /** The changes that the user made and the device has not saved yet, oldest first. */
   const unsaved: Mutation[] = [];
   const changeListeners = new Set<() => void>();
+  const remoteListeners = new Set<(changes: StateChanges) => void>();
   let frozen = false;
 
   function publish(next: AppSnapshot): void {
@@ -108,7 +115,12 @@ export async function openAppStore(
 
   async function reload(): Promise<void> {
     const saved = await local.load();
+    const before = snapshot.state;
+    // The changes that wait to be saved are in both states, so they do not count as changes.
     publish({ ...snapshot, state: unsaved.reduce(applyMutation, saved) });
+    const changes = changesBetween(before, snapshot.state);
+    if (changes.listIds.length === 0 && changes.taskIds.length === 0) return;
+    for (const listener of remoteListeners) listener(changes);
   }
 
   const store: AppStore = {
@@ -137,6 +149,10 @@ export async function openAppStore(
     onLocalChange: (listener) => {
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
+    },
+    onRemoteChange: (listener) => {
+      remoteListeners.add(listener);
+      return () => remoteListeners.delete(listener);
     },
     freeze: () => {
       frozen = true;

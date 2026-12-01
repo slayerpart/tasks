@@ -166,11 +166,19 @@ describe("App", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "Milk" }));
 
+    // The completed task stays in its place for a moment first.
     expect(tasks()).toEqual([
+      { title: "Milk", done: true },
       { title: "Bread", done: false },
       { title: "Eggs", done: false },
-      { title: "Milk", done: true },
     ]);
+    await waitFor(() => {
+      expect(tasks()).toEqual([
+        { title: "Bread", done: false },
+        { title: "Eggs", done: false },
+        { title: "Milk", done: true },
+      ]);
+    });
 
     await user.click(screen.getByRole("checkbox", { name: "Milk" }));
 
@@ -200,6 +208,16 @@ describe("App", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("moves the focus to the open task above when X completes the last open task", async () => {
+    const { user } = await renderApp();
+    await addTasks(user, ["Milk", "Bread"]);
+    screen.getByRole("button", { name: "Edit Bread" }).focus();
+
+    await user.keyboard("x");
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Milk" }));
+  });
+
   it("completes the focused task with X", async () => {
     const { user } = await renderApp();
     await addTasks(user, ["Milk", "Bread"]);
@@ -207,10 +225,17 @@ describe("App", () => {
 
     await user.keyboard("x");
 
-    expect(tasks()).toEqual([
-      { title: "Bread", done: false },
-      { title: "Milk", done: true },
-    ]);
+    // The focus goes on to the next open task.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Bread" }));
+    await waitFor(() => {
+      expect(tasks()).toEqual([
+        { title: "Bread", done: false },
+        { title: "Milk", done: true },
+      ]);
+    });
+    await user.keyboard("x");
+    // No open task is left, so the screen keeps the focus for its shortcuts.
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Tasks" }));
   });
 
   it("deletes the focused task with Delete and focuses the next one", async () => {
@@ -264,17 +289,41 @@ describe("App", () => {
   it("plays a sound and a haptic tap for each add, complete, uncomplete and delete", async () => {
     const { user, feedback } = await renderApp();
 
-    await addTasks(user, ["Milk"]);
+    await addTasks(user, ["Milk", "Bread"]);
     await user.click(screen.getByRole("checkbox", { name: "Milk" }));
     await user.click(screen.getByRole("checkbox", { name: "Milk" }));
     await user.click(screen.getByRole("button", { name: "Delete Milk" }));
 
     expect(feedback).toEqual(
-      (["add", "complete", "uncomplete", "delete"] as const).flatMap((sound) => [
+      (["add", "add", "complete", "uncomplete", "delete"] as const).flatMap((sound) => [
         { kind: "sound", sound },
         { kind: "tap" },
       ]),
     );
+  });
+
+  it("tells that all tasks are done when the last open task is completed", async () => {
+    const { user, feedback } = await renderApp();
+    await addTasks(user, ["Milk", "Bread"]);
+    await user.click(screen.getByRole("checkbox", { name: "Milk" }));
+    feedback.length = 0;
+
+    await user.click(screen.getByRole("checkbox", { name: "Bread" }));
+
+    expect(feedback).toEqual([{ kind: "sound", sound: "allDone" }, { kind: "tap" }]);
+    // The text comes when the task has moved, and it replaces the tips.
+    expect(screen.queryByText("All done")).toBeNull();
+    await screen.findByText("All done");
+    await waitFor(() => {
+      expect(screen.queryByRole("list", { name: "Tips" })?.textContent ?? "").toBe("");
+    });
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain("All done");
+
+    await user.click(screen.getByRole("checkbox", { name: "Bread" }));
+    await waitFor(() => {
+      // The live region keeps its last message. Only the visible text goes.
+      expect(screen.queryByText("All done", { ignore: "[role=status] *" })).toBeNull();
+    });
   });
 
   it("gives no feedback when nothing changes", async () => {
@@ -554,10 +603,12 @@ describe("row actions menu", () => {
     await user.click(actions("Milk"));
     await user.click(screen.getByRole("menuitem", { name: "Complete" }));
 
-    expect(tasks()).toEqual([
-      { title: "Bread", done: false },
-      { title: "Milk", done: true },
-    ]);
+    await waitFor(() => {
+      expect(tasks()).toEqual([
+        { title: "Bread", done: false },
+        { title: "Milk", done: true },
+      ]);
+    });
     expect(document.activeElement).toBe(actions("Milk"));
     await user.keyboard("{Enter}");
     expect(items().map((item) => item.label)).toEqual(["Uncomplete", "Edit", "Delete"]);

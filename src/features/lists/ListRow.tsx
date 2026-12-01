@@ -17,6 +17,7 @@ import { TitleInput, type CommitReason } from "../rows/TitleInput.tsx";
 import { useLongPress, type PointerStart } from "../rows/use-long-press.ts";
 import { SwipeIcon } from "../rows/SwipeIcon.tsx";
 import { useSwipe } from "../rows/use-swipe.ts";
+import { RollingCount } from "./RollingCount.tsx";
 
 export type ListControl = "open" | "menu";
 
@@ -46,6 +47,8 @@ interface ListRowProps {
   readonly onReorderStart: (pointer: PointerStart) => void;
   /** During a pinch, rows above the new list move up and rows below it move down. */
   readonly pinchSide: "above" | "below" | null;
+  /** A new number lets the row light up one time. */
+  readonly pulse: number | null;
 }
 
 /**
@@ -71,6 +74,7 @@ export function ListRow({
   dragY,
   onReorderStart,
   pinchSide,
+  pulse,
 }: ListRowProps) {
   const { list, heat, openCount } = item;
   const tabIndex = tabbable ? 0 : -1;
@@ -148,9 +152,7 @@ export function ListRow({
             {list.title}
           </a>
         )}
-        <span className={styles["count"]} aria-hidden="true">
-          {openCount}
-        </span>
+        <RollingCount listId={list.id} value={openCount} />
         {/* Real text, so screen readers also read it while they move through the page. */}
         <span id={countId} className={styles["visuallyHidden"]}>
           {`${String(openCount)} open ${openCount === 1 ? "task" : "tasks"}`}
@@ -180,6 +182,7 @@ export function ListRow({
           </svg>
         </span>
       </motion.div>
+      {pulse !== null && <span key={pulse} className={styles["pulse"]} aria-hidden="true" />}
     </motion.li>
   );
 }

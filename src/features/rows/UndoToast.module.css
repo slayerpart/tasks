@@ -69,3 +69,33 @@
   outline-color: currentColor;
   outline-offset: -4px;
 }
+
+/* A line at the bottom of the card that gets shorter until the toast closes. */
+.timeLeft {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 3px;
+  background: currentColor;
+  opacity: 0.35;
+  transform-origin: left;
+  animation: timeLeft var(--toast-time) linear both;
+  pointer-events: none;
+}
+
+.timeLeft[data-paused] {
+  animation: none;
+}
+
+@keyframes timeLeft {
+  to {
+    scale: 0 1;
+  }
+}
+
+/* The line tells the time with movement only, so it goes with reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .timeLeft {
+    display: none;
+  }
+}

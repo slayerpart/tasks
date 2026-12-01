@@ -38,8 +38,10 @@ export function createWebAudioSounds(): Sounds {
     to: number,
     peak: number,
     decay: number,
+    /** Seconds from now. */
+    delay = 0,
   ): void {
-    const start = ctx.currentTime;
+    const start = ctx.currentTime + delay;
     const oscillator = ctx.createOscillator();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(from, start);
@@ -75,6 +77,13 @@ export function createWebAudioSounds(): Sounds {
           const note = nextCompletionNote(performance.now());
           tone(ctx, "sine", note, note, volume, 0.45);
           tone(ctx, "sine", note * 2, note * 2, volume * 0.25, 0.25);
+          break;
+        }
+        case "allDone": {
+          // The last open task is done: a rising chord, softer than its parts alone.
+          for (const [index, note] of [523.25, 659.25, 783.99, 1046.5].entries()) {
+            tone(ctx, "sine", note, note, volume * 0.7, 0.6, index * 0.07);
+          }
           break;
         }
         case "uncomplete":

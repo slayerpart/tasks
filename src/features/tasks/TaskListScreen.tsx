@@ -1,12 +1,20 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { goUp, isPlainClick, routePath } from "../../app/router.ts";
 import { useAppSnapshot, useAppStore } from "../../app/store-context.tsx";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
 import type { Sound } from "../../feedback/feedback.ts";
 import * as commands from "../../model/commands.ts";
 import { referencedIds } from "../../model/mutations.ts";
-import { displayTasks, heatAt, openTasks, type DisplayTask } from "../../model/selectors.ts";
+import { displayTasks, heatAt, openTasks } from "../../model/selectors.ts";
 import type { MutationId, TaskId, TaskList } from "../../model/types.ts";
 import { Menu, type MenuItem } from "../../ui/Menu.tsx";
 import { MoreIcon } from "../../ui/MoreIcon.tsx";
@@ -23,13 +31,19 @@ import { undoSound } from "../rows/undo-sound.ts";
 import { useHoverInsert } from "../rows/use-hover-insert.ts";
 import { usePinch } from "../rows/use-pinch.ts";
 import { usePull } from "../rows/use-pull.ts";
+import { usePulse } from "../rows/use-pulse.ts";
 import { useReorder } from "../rows/use-reorder.ts";
 import { FindListButton } from "../switcher/FindListButton.tsx";
+import { AllDone } from "./AllDone.tsx";
+import { holdInPlace, useCompletingHold, type ShownTask } from "./completing-hold.ts";
 import { previewOrder } from "./preview-order.ts";
 import { hintsFor } from "./task-hints.ts";
 import { TaskRow, type RowControl } from "./TaskRow.tsx";
 
 const context = commands.browserCommandContext;
+
+/** How long the mark for completed tasks below the bottom edge stays. */
+const doneBelowMs = 1200;
 
 interface Draft {
   readonly id: TaskId;
@@ -82,10 +96,40 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
   /** Tasks that replaced a draft row. They must not play the enter animation again. */
   const fromDraft = useRef(new Set<TaskId>());
 
+  const pulse = usePulse<TaskId>();
+  // Tasks that came from another device light up one time, so the user sees them.
+  const onRemoteChange = useEffectEvent((taskIds: readonly TaskId[]) => {
+    pulse.pulse(taskIds);
+  });
+  useEffect(
+    () =>
+      store.onRemoteChange(({ taskIds }) => {
+        onRemoteChange(taskIds);
+      }),
+    [store],
+  );
+  /** True while the completed tasks below the bottom edge got a new task. */
+  const [doneBelow, setDoneBelow] = useState(false);
+  const completing = useCompletingHold((taskId) => {
+    if (isBelowView(taskId)) setDoneBelow(true);
+    // "All done" shows now, after the last task has moved. Sighted users see it.
+    if (openTasks(store.getSnapshot().state, list.id).length === 0) announce("All done");
+  });
+  useEffect(() => {
+    if (!doneBelow) return;
+    const timer = window.setTimeout(() => {
+      setDoneBelow(false);
+    }, doneBelowMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [doneBelow]);
+
   const reorder = useReorder<TaskId>(listRef, openCount, (taskId, to) => {
     store.dispatch(commands.moveTask(state, context, taskId, to));
   });
-  const reorderable = draft === null && editingId === null;
+  // A held task takes a place among the open tasks, so places do not count right until it moves.
+  const reorderable = draft === null && editingId === null && completing.held.size === 0;
   const inputMode = useInputMode();
   const pinchGesture = usePinch(
     pullContentRef,
@@ -102,12 +146,21 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     reorderable && reorder.drag === null && inputMode === "pointer",
   );
   // While a row moves, the list shows the order that a drop would give.
-  const items =
+  const items: readonly ShownTask[] =
     reorder.drag === null
-      ? storedItems
+      ? holdInPlace(storedItems, completing.held)
       : previewOrder(storedItems, reorder.drag.from, reorder.drag.to);
+  // The tasks that are on the screen are all done. A held task is still on its way.
+  const allDone =
+    draft === null && items.length > 0 && items.every((item) => item.kind === "completed");
   const hints = (
-    <Hints mode={inputMode} hints={hintsFor(inputMode, items.length, draft !== null)} />
+    <>
+      <Hints
+        mode={inputMode}
+        hints={allDone ? [] : hintsFor(inputMode, items.length, draft !== null)}
+      />
+      <AllDone mode={inputMode} shown={allDone} />
+    </>
   );
 
   const tabbableId = items.some((item) => item.task.id === activeId)
@@ -176,7 +229,22 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     focusRequest.current = request;
   }
 
+  /** True when the row of this task ends below the visible part of the list. */
+  function isBelowView(taskId: TaskId): boolean {
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>(`:scope > [data-row-id="${taskId}"]`);
+    if (list == null || row == null) return false;
+    // The offset is the place of the row without the transform of its move.
+    const middle = list.getBoundingClientRect().top + row.offsetTop + row.offsetHeight / 2;
+    const statusBar = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--status-bar-size"),
+    );
+    return middle > window.innerHeight - (Number.isNaN(statusBar) ? 0 : statusBar);
+  }
+
   function startDraft(index: number, fromGesture = false): void {
+    // The new task takes a place among the open tasks. A held task must not take it.
+    completing.releaseAll();
     hoverInsert.close();
     setEditingId(null);
     setDraft({ id: commands.newTaskId(context), index, fromGesture });
@@ -220,7 +288,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     else requestFocus({ taskId: tabbableId, control: "title" });
   }
 
-  function commitEdit(item: DisplayTask, title: string, reason: CommitReason): void {
+  function commitEdit(item: ShownTask, title: string, reason: CommitReason): void {
     setEditingId(null);
     if (title !== "" && title !== item.task.title) {
       store.dispatch(commands.renameTask(context, item.task.id, title));
@@ -233,7 +301,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     }
   }
 
-  function cancelEdit(item: DisplayTask): void {
+  function cancelEdit(item: ShownTask): void {
     setEditingId(null);
     requestFocus({ taskId: item.task.id, control: "title" });
   }
@@ -243,13 +311,15 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
   }
 
   /** For the keyboard and the menu. A checkbox tells its new state itself. */
-  function toggleAndAnnounce(item: DisplayTask): void {
+  function toggleAndAnnounce(item: ShownTask): void {
     toggle(item);
     announce(`${item.task.title} is ${item.kind === "open" ? "done" : "not done"}`);
   }
 
-  function toggle(item: DisplayTask): void {
-    signal(item.kind === "open" ? "complete" : "uncomplete");
+  function toggle(item: ShownTask): void {
+    if (item.kind === "open") completing.hold(item.task.id);
+    // The feedback comes with the action, as iOS gives a haptic only then.
+    signal(item.kind !== "open" ? "uncomplete" : openCount === 1 ? "allDone" : "complete");
     store.dispatch(
       item.kind === "open"
         ? commands.completeTask(context, item.task.id)
@@ -257,7 +327,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     );
   }
 
-  function remove(item: DisplayTask, index: number): void {
+  function remove(item: ShownTask, index: number): void {
     const deletion = commands.deleteTask(context, item.task.id);
     store.dispatch(deletion);
     signal("delete");
@@ -304,6 +374,22 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     }
   }
 
+  /**
+   * After the task at `index` is completed, the focus goes to the next open task, so the user
+   * can complete one task after the other. Without one, it goes to the open task above.
+   */
+  function focusNextOpen(index: number, control: RowControl): void {
+    const isOpen = (item: ShownTask) => item.kind === "open";
+    const next = items.slice(index + 1).find(isOpen) ?? items.slice(0, index).findLast(isOpen);
+    if (next === undefined) {
+      // No open task is left. The focus stays in the screen, so its shortcuts still work.
+      screenRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    setActiveId(next.task.id);
+    requestFocus({ taskId: next.task.id, control });
+  }
+
   /** Undoes the change with this ID, or else the newest change. */
   function undo(mutationId?: MutationId): void {
     const undone = store.undo(mutationId);
@@ -313,8 +399,11 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     if (sound === undefined) feedback.haptics.tap();
     else signal(sound);
 
-    const [taskId] = referencedIds(undone.inverse).taskIds;
+    const { taskIds } = referencedIds(undone.inverse);
+    const [taskId] = taskIds;
     if (taskId === undefined) return;
+    // The rows that the undo changed light up, so the user sees what came back.
+    if (undone.inverse.type !== "deleteTask") pulse.pulse(taskIds);
     if (undone.inverse.type === "deleteTask") {
       // The undo removes a task that the user added.
       focusNeighbor(items.findIndex((item) => item.task.id === taskId));
@@ -325,7 +414,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
   }
 
   /** Moves an open task one place up or down, and keeps the focus on the same control. */
-  function move(item: DisplayTask, by: 1 | -1, control: RowControl): void {
+  function move(item: ShownTask, by: 1 | -1, control: RowControl): void {
     if (item.kind !== "open") return;
     const from = openTasks(state, list.id).findIndex((task) => task.id === item.task.id);
     const to = from + by;
@@ -335,13 +424,14 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     announce(`${item.task.title} moved to place ${String(to + 1)} of ${String(openCount)}`);
   }
 
-  function edit(item: DisplayTask): void {
+  function edit(item: ShownTask): void {
+    completing.releaseAll();
     setDraft(null);
     setEditingId(item.task.id);
   }
 
   /** The row actions menu. The keyboard and the gestures do the same. */
-  function rowActions(item: DisplayTask, index: number): readonly MenuItem[] {
+  function rowActions(item: ShownTask, index: number): readonly MenuItem[] {
     const keepFocus = () => {
       requestFocus({ taskId: item.task.id, control: "menu" });
     };
@@ -392,7 +482,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     ];
   }
 
-  function onRowKeyDown(event: KeyboardEvent<HTMLLIElement>, item: DisplayTask, index: number) {
+  function onRowKeyDown(event: KeyboardEvent<HTMLLIElement>, item: ShownTask, index: number) {
     if (fromPortal(event) || isTyping(event.target) || event.ctrlKey || event.metaKey) return;
     const control =
       event.target instanceof HTMLElement ? event.target.dataset["control"] : undefined;
@@ -412,6 +502,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     } else if (event.key.toLowerCase() === "x") {
       event.preventDefault();
       toggleAndAnnounce(item);
+      if (item.kind === "open") focusNextOpen(index, focusedControl);
     } else if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey) {
       event.preventDefault();
       remove(item, index);
@@ -449,6 +540,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
       }}
       reorderable={reorderable && item.kind === "open" && pinch === null}
       pinchSide={pinch?.kind !== "insert" ? null : index < pinch.index ? "above" : "below"}
+      pulse={pulse.keyFor(item.task.id)}
       dragging={reorder.drag?.id === item.task.id}
       dragY={reorder.dragY}
       onReorderStart={(pointer) => {
@@ -681,6 +773,21 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
       <p className={styles["visuallyHidden"]} role="status">
         {announcement !== null && <span key={announcement.id}>{announcement.text}</span>}
       </p>
+      <AnimatePresence>
+        {doneBelow && toast === null && (
+          // A sighted user sees where the task went. Screen readers hear the new state.
+          <motion.p
+            key="done-below"
+            className={styles["doneBelow"]}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+            aria-hidden="true"
+          >
+            ↓ Completed
+          </motion.p>
+        )}
+      </AnimatePresence>
       <UndoToast
         toast={toast}
         onUndo={(shown) => {

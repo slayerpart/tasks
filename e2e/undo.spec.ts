@@ -66,6 +66,43 @@ function undoButton(page: Page) {
   return page.getByRole("button", { name: "Undo" });
 }
 
+/**
+ * Runs `act` in the page, and returns the names of the CSS animations in the element of
+ * `selector` in the next frame. An animation can end before a later read on a busy machine.
+ */
+function animationsAfter(page: Page, act: string, selector: string): Promise<string[]> {
+  return page.evaluate(
+    ([actSelector, targetSelector]) => {
+      const control = document.querySelector<HTMLElement>(actSelector);
+      if (control === null) throw new Error(`No element for ${actSelector}.`);
+      control.click();
+      return new Promise<string[]>((resolve) => {
+        requestAnimationFrame(() => {
+          const target = document.querySelector(targetSelector);
+          resolve(
+            (target?.getAnimations({ subtree: true }) ?? []).map((animation) =>
+              animation instanceof CSSAnimation ? animation.animationName : "",
+            ),
+          );
+        });
+      });
+    },
+    [act, selector] as const,
+  );
+}
+
+/** Waits until only the line of the toast moves. It runs until the toast closes. */
+async function toastSettled(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName.includes("timeLeft"),
+      ),
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await openFirstList(page);
   await addTasks(page, ["Milk", "Bread", "Eggs"]);
@@ -82,6 +119,39 @@ test("Undo in the toast brings a deleted task back to its place", async ({ page,
 
   await expectTitles(page, ["Milk", "Bread", "Eggs"]);
   await expect(undoButton(page)).toHaveCount(0);
+});
+
+test("the task that an undo brings back lights up", async ({ page, hasTouch }) => {
+  await deleteTask(page, hasTouch, "Bread");
+  await expect(undoButton(page)).toBeVisible();
+
+  const animations = await animationsAfter(
+    page,
+    "[data-toast] button",
+    "li:has(input[aria-label='Bread'])",
+  );
+
+  expect(animations.some((name) => name.includes("pulse"))).toBe(true);
+});
+
+test("the toast line runs down, and stops while the pointer is on the toast", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(hasTouch, "Touch screens have no pointer that rests on the toast.");
+  await deleteTask(page, hasTouch, "Bread");
+  const toast = page.getByRole("status").filter({ has: undoButton(page) });
+  const toastAnimations = () =>
+    toast.evaluate((element) =>
+      element
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation instanceof CSSAnimation ? animation.animationName : "")),
+    );
+
+  await expect.poll(toastAnimations).toContainEqual(expect.stringContaining("timeLeft"));
+
+  await undoButton(page).hover();
+  await expect.poll(toastAnimations).not.toContainEqual(expect.stringContaining("timeLeft"));
 });
 
 test("the undo is saved on the device", async ({ page, hasTouch }) => {
@@ -140,7 +210,7 @@ test("the toast closes after 5 seconds, but not while it has the focus", async (
 test("a new toast replaces the old one in place, without a jump", async ({ page, hasTouch }) => {
   await deleteTask(page, hasTouch, "Milk");
   await expect(undoButton(page)).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await toastSettled(page);
   const viewportCenter = (page.viewportSize()?.width ?? 0) / 2;
 
   // Read the toasts on each frame after paint, while the second delete replaces the toast.
@@ -179,7 +249,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await deleteTask(page, hasTouch, "Bread");
     await expect(undoButton(page)).toBeVisible();
-    await page.waitForFunction(() => document.getAnimations().length === 0);
+    await toastSettled(page);
 
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);

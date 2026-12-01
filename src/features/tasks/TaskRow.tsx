@@ -6,7 +6,6 @@ import {
   type MotionValue,
 } from "motion/react";
 import { use, useRef, type KeyboardEvent } from "react";
-import type { DisplayTask } from "../../model/selectors.ts";
 import { Menu, type MenuItem } from "../../ui/Menu.tsx";
 import { MoreIcon } from "../../ui/MoreIcon.tsx";
 import { rowSpring } from "../../ui/motion.ts";
@@ -16,11 +15,12 @@ import { TitleInput, type CommitReason } from "../rows/TitleInput.tsx";
 import { useLongPress, type PointerStart } from "../rows/use-long-press.ts";
 import { SwipeIcon } from "../rows/SwipeIcon.tsx";
 import { useSwipe } from "../rows/use-swipe.ts";
+import type { ShownTask } from "./completing-hold.ts";
 
 export type RowControl = "check" | "title" | "menu" | "delete";
 
 interface TaskRowProps {
-  readonly item: DisplayTask;
+  readonly item: ShownTask;
   /** True for a task that replaced its draft row, which has already appeared. */
   readonly skipEnterAnimation: boolean;
   readonly editing: boolean;
@@ -43,6 +43,8 @@ interface TaskRowProps {
   readonly onReorderStart: (pointer: PointerStart) => void;
   /** During a pinch, rows above the new task move up and rows below it move down. */
   readonly pinchSide: "above" | "below" | null;
+  /** A new number lets the row light up one time. */
+  readonly pulse: number | null;
 }
 
 export function TaskRow({
@@ -63,6 +65,7 @@ export function TaskRow({
   dragY,
   onReorderStart,
   pinchSide,
+  pulse,
 }: TaskRowProps) {
   const { task } = item;
   const tabIndex = tabbable ? 0 : -1;
@@ -88,14 +91,16 @@ export function TaskRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -48, transition: { duration: 0.18 } }}
       className={styles["row"]}
-      data-kind={item.kind}
+      // A task in its hold looks completed already, but stays in its place.
+      data-kind={item.kind === "completing" ? "completed" : item.kind}
+      data-completing={item.kind === "completing" || undefined}
       data-row-id={task.id}
       inert={!present}
       data-armed={swipe.armed ?? undefined}
       data-dragging={dragging || undefined}
       data-pinch={pinchSide ?? undefined}
       style={{
-        "--heat": item.kind === "open" ? item.heat : 0,
+        "--heat": item.kind === "completed" ? 0 : item.heat,
         ...(dragging && { translate: dragTranslate }),
       }}
       onFocus={onFocus}
@@ -117,7 +122,7 @@ export function TaskRow({
           <input
             type="checkbox"
             className={styles["check"]}
-            checked={item.kind === "completed"}
+            checked={item.kind !== "open"}
             onChange={onToggle}
             aria-label={task.title}
             tabIndex={tabIndex}
@@ -129,7 +134,7 @@ export function TaskRow({
             aria-hidden="true"
             focusable="false"
           >
-            <path d="M6.5 12.5l3.75 3.75L17.5 8.5" />
+            <path d="M6.5 12.5l3.75 3.75L17.5 8.5" pathLength={1} />
           </svg>
         </span>
         {editing ? (
@@ -148,7 +153,7 @@ export function TaskRow({
             data-control="title"
             aria-label={`Edit ${task.title}`}
           >
-            {task.title}
+            <span className={styles["titleText"]}>{task.title}</span>
           </button>
         )}
         <Menu
@@ -193,6 +198,7 @@ export function TaskRow({
           </svg>
         </span>
       </motion.div>
+      {pulse !== null && <span key={pulse} className={styles["pulse"]} aria-hidden="true" />}
     </motion.li>
   );
 }

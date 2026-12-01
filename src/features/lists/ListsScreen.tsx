@@ -33,6 +33,7 @@ import { undoSound } from "../rows/undo-sound.ts";
 import { useHoverInsert } from "../rows/use-hover-insert.ts";
 import { usePinch } from "../rows/use-pinch.ts";
 import { usePull } from "../rows/use-pull.ts";
+import { usePulse } from "../rows/use-pulse.ts";
 import { useReorder } from "../rows/use-reorder.ts";
 import { FindListButton } from "../switcher/FindListButton.tsx";
 import { listHintsFor } from "./list-hints.ts";
@@ -99,6 +100,18 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
   const [renamingId, setRenamingId] = useState<ListId | null>(null);
   const [activeId, setActiveId] = useState<ListId | null>(fromListId);
   const [toast, setToast] = useState<Toast | null>(null);
+  const pulse = usePulse<ListId>();
+  // Lists that came from another device light up one time, so the user sees them.
+  const onRemoteChange = useEffectEvent((listIds: readonly ListId[]) => {
+    pulse.pulse(listIds);
+  });
+  useEffect(
+    () =>
+      store.onRemoteChange(({ listIds }) => {
+        onRemoteChange(listIds);
+      }),
+    [store],
+  );
   /** A message for screen readers. A new ID makes them read the same text again. */
   const [announcement, setAnnouncement] = useState<{ id: number; text: string } | null>(null);
   /** Focus to move after the next render. Every request comes with a state change that renders. */
@@ -318,6 +331,8 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
     const listId =
       listIds[0] ?? (taskId === undefined ? undefined : state.tasks.get(taskId)?.listId);
     if (listId === undefined) return;
+    // The list that the undo changed lights up, so the user sees what came back.
+    if (undone.inverse.type !== "deleteList") pulse.pulse([listId]);
     if (undone.inverse.type === "deleteList") {
       // The undo removes a list that the user added.
       const index = items.findIndex((item) => item.list.id === listId);
@@ -441,6 +456,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
       }}
       reorderable={reorderable && pinch === null}
       pinchSide={pinch?.kind !== "insert" ? null : index < pinch.index ? "above" : "below"}
+      pulse={pulse.keyFor(item.list.id)}
       dragging={reorder.drag?.id === item.list.id}
       dragY={reorder.dragY}
       onReorderStart={(pointer) => {
