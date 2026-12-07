@@ -59,6 +59,19 @@ export function contrast(a: Oklch, b: Oklch): number {
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
 }
 
+/** The color as `#rrggbb`, after the browser has fitted it into sRGB. */
+export function toHex(color: Oklch): string {
+  return `#${oklchToLinear(toGamut(color))
+    .map((value) => {
+      const linear = Math.min(1, Math.max(0, value));
+      const encoded = linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055;
+      return Math.round(encoded * 255)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
 /** Lowers the chroma until the color fits into sRGB, as CSS gamut mapping does. */
 function toGamut(color: Oklch): Oklch {
   if (inSrgb(color)) return color;

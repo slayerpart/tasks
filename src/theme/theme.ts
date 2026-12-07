@@ -158,6 +158,9 @@ export const themes = {
 
 export type ThemeId = keyof typeof themes;
 
+/** "system" follows the setting of the device. */
+export type ColorScheme = "system" | "light" | "dark";
+
 /** The names that the settings show. */
 export const themeNames = {
   heat: "Heat",
@@ -189,7 +192,12 @@ export function themeToCssVariables(theme: Theme): Record<`--${string}`, string>
   );
 }
 
-export function applyTheme(theme: Theme, root: HTMLElement): void {
+/** The part of an element that a theme writes to. The server build has no DOM types. */
+interface StyledElement {
+  readonly style: { setProperty(name: string, value: string): void };
+}
+
+export function applyTheme(theme: Theme, root: StyledElement): void {
   for (const [name, value] of Object.entries(themeToCssVariables(theme))) {
     root.style.setProperty(name, value);
   }

@@ -1,9 +1,15 @@
 import { useId } from "react";
 import { useAppSnapshot, useAppStore } from "../../app/store-context.tsx";
 import * as commands from "../../model/commands.ts";
-import { themeOrDefault, type ColorScheme } from "../../theme/appearance.ts";
+import { themeOrDefault } from "../../theme/appearance.ts";
 import { useAppearance, useAppearanceStore } from "../../theme/appearance-context.tsx";
-import { themeNames, themes, themeToCssVariables, type ThemeId } from "../../theme/theme.ts";
+import {
+  themeNames,
+  themes,
+  themeToCssVariables,
+  type ColorScheme,
+  type ThemeId,
+} from "../../theme/theme.ts";
 import styles from "./AppearanceSection.module.css";
 import settings from "./SettingsScreen.module.css";
 

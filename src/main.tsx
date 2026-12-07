@@ -16,6 +16,7 @@ import { createSyncEngine } from "./sync/sync-engine.ts";
 import { createAppearanceStore, themeOrDefault } from "./theme/appearance.ts";
 import { AppearanceProvider } from "./theme/appearance-context.tsx";
 import { guardAgainstTextSelection } from "./ui/selection-guard.ts";
+import { registerSW } from "virtual:pwa-register";
 import "./styles/global.css";
 
 const databaseName = "tasks";
@@ -31,6 +32,8 @@ async function main(): Promise<void> {
   // Before the first render, so the page never shows another theme first.
   const appearance = createAppearanceStore(window, document.documentElement);
   guardAgainstTextSelection(document);
+  // The app starts without a network. A new version waits for the next start.
+  registerSW({ immediate: true });
   startRouting();
 
   const store = await openAppStore(await openLocalStore(databaseName));

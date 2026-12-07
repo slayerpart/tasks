@@ -12,6 +12,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${String(port)}`,
     trace: "retain-on-failure",
+    // A service worker can take requests before page.route sees them. The tests of the
+    // offline app allow it.
+    serviceWorkers: "block",
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

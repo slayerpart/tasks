@@ -31,13 +31,15 @@
     "idb": "8.0.4",
     "motion": "14.14.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "workbox-window": "7.4.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@electric-sql/pglite": "0.5.16",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.64.1",
+    "@resvg/resvg-js": "2.6.2",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.8",
     "@types/node": "26.6.6",
@@ -56,6 +58,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "vite": "8.3.8",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.0"
   }
 }

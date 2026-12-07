@@ -41,8 +41,20 @@ test("a chosen theme and color scheme show at once and stay after a reload", asy
 
   await choose(page, "Catppuccin", "Dark");
 
-  // The Mocha base color, against the light scheme of the system.
+  // The Mocha base color, against the light scheme of the system, also on the browser bar.
   await expect(body(page)).toHaveCSS("background-color", "rgb(30, 30, 46)");
+  await expect
+    .poll(() =>
+      page
+        .locator('meta[name="theme-color"]')
+        .evaluateAll((metas) => metas.map((meta) => meta.getAttribute("content"))),
+    )
+    .toEqual(["#1e1e2e", "#1e1e2e"]);
+  // The tab icon in the colors of the theme, as a file of the site, which the policy allows.
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveAttribute("href", "/favicons/catppuccin-dark.svg");
+  const iconResponse = await page.request.get("/favicons/catppuccin-dark.svg");
+  expect(iconResponse.headers()["content-type"]).toBe("image/svg+xml");
   await page.reload();
   await expect(body(page)).toHaveCSS("background-color", "rgb(30, 30, 46)");
 });

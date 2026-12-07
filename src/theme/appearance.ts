@@ -1,7 +1,6 @@
-import { applyTheme, defaultThemeId, themes, type ThemeId } from "./theme.ts";
-
-/** "system" follows the setting of the device. */
-export type ColorScheme = "system" | "light" | "dark";
+import { parseColor, toHex } from "./color.ts";
+import { faviconPath } from "./favicon.ts";
+import { applyTheme, defaultThemeId, themes, type ColorScheme, type ThemeId } from "./theme.ts";
 
 export interface Appearance {
   readonly theme: ThemeId;
@@ -47,6 +46,40 @@ export function applyAppearance(appearance: Appearance, root: HTMLElement): void
   root.style.colorScheme = appearance.scheme === "system" ? "light dark" : appearance.scheme;
 }
 
+/**
+ * Gives the bar of the browser the surface color of the theme. Each meta holds the color for
+ * one color scheme of the system. A choice of light or dark gives both the same color.
+ */
+export function showBrowserColor(appearance: Appearance, document: Document): void {
+  const { surface } = themes[appearance.theme];
+  for (const systemScheme of ["light", "dark"] as const) {
+    const media = `(prefers-color-scheme: ${systemScheme})`;
+    let meta = document.head.querySelector<HTMLMetaElement>(
+      `meta[name="theme-color"][media="${media}"]`,
+    );
+    if (meta === null) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.setAttribute("media", media);
+      document.head.append(meta);
+    }
+    const scheme = appearance.scheme === "system" ? systemScheme : appearance.scheme;
+    meta.content = toHex(parseColor(surface[scheme]));
+  }
+}
+
+/** Gives the tab of the browser the icon in the colors of the theme. */
+export function showFavicon(appearance: Appearance, document: Document): void {
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (link === null) {
+    link = document.createElement("link");
+    link.rel = "icon";
+    document.head.append(link);
+  }
+  link.type = "image/svg+xml";
+  link.href = faviconPath(appearance.theme, appearance.scheme);
+}
+
 export interface AppearanceStore {
   readonly get: () => Appearance;
   readonly set: (appearance: Appearance) => void;
@@ -62,11 +95,15 @@ export function createAppearanceStore(window: Window, root: HTMLElement): Appear
   let current = readAppearance(storage);
   const listeners = new Set<() => void>();
   applyAppearance(current, root);
+  showBrowserColor(current, window.document);
+  showFavicon(current, window.document);
 
   function show(next: Appearance): void {
     if (next.theme === current.theme && next.scheme === current.scheme) return;
     current = next;
     applyAppearance(current, root);
+    showBrowserColor(current, window.document);
+    showFavicon(current, window.document);
     for (const listener of listeners) listener();
   }
 

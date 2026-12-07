@@ -79,3 +79,30 @@ describe("themeOrDefault", () => {
     expect(themeOrDefault("aurora")).toBe("heat");
   });
 });
+
+describe("the color of the browser bar", () => {
+  const barColors = () =>
+    [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((meta) => [
+      meta.getAttribute("media"),
+      meta.content,
+    ]);
+
+  it("follows the surface of the theme, for each color scheme of the system", () => {
+    localStorage.clear();
+    const store = createAppearanceStore(window, document.createElement("div"));
+
+    store.set({ theme: "catppuccin", scheme: "system" });
+    expect(barColors()).toEqual([
+      ["(prefers-color-scheme: light)", "#eff1f5"],
+      ["(prefers-color-scheme: dark)", "#1e1e2e"],
+    ]);
+
+    // A fixed choice gives one color for both.
+    store.set({ theme: "catppuccin", scheme: "dark" });
+    expect(barColors()).toEqual([
+      ["(prefers-color-scheme: light)", "#1e1e2e"],
+      ["(prefers-color-scheme: dark)", "#1e1e2e"],
+    ]);
+    localStorage.clear();
+  });
+});

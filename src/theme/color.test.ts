@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, inSrgb, mixOklch, parseColor } from "./color.ts";
+import { contrast, inSrgb, mixOklch, parseColor, toHex } from "./color.ts";
 
 describe("contrast", () => {
   it("gives the WCAG ratios of known colors", () => {
@@ -35,6 +35,14 @@ describe("mixOklch", () => {
 
   it("keeps the hue of the colored end when the other end is gray", () => {
     expect(mixOklch({ l: 0.5, c: 0, h: 0 }, { l: 0.7, c: 0.2, h: 250 }, 0.25).h).toBeCloseTo(250);
+  });
+});
+
+describe("toHex", () => {
+  it("gives back the hex color that it read", () => {
+    for (const hex of ["#1e1e2e", "#eff1f5", "#ff0000", "#000000", "#ffffff"]) {
+      expect(toHex(parseColor(hex))).toBe(hex);
+    }
   });
 });
 

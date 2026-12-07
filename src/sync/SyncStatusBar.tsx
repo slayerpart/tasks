@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SessionUser } from "./http.ts";
+import { loadNewestVersion } from "../app/app-update.ts";
 import { MismatchDialog } from "./MismatchDialog.tsx";
 import { offlineDelayMs, statusView, type StatusAction } from "./status-view.ts";
 import { useDeviceAccount, useSync, useSyncStatus } from "./sync-context.tsx";
@@ -88,7 +89,13 @@ export function SyncStatusBar({ onSignIn, onSettingsScreen }: SyncStatusBarProps
         void engine.syncNow();
         return;
       case "reload":
-        window.location.reload();
+        // A protocol change: the new version of the app must take over first.
+        void loadNewestVersion(
+          "serviceWorker" in navigator ? navigator.serviceWorker : undefined,
+          () => {
+            window.location.reload();
+          },
+        );
         return;
       case "resolve":
         setResolving(true);

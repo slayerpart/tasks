@@ -16,6 +16,7 @@ describe("exportData", () => {
     state = applyMutation(state, milk);
     state = applyMutation(state, commands.createTask(state, context, home.listId, 1, "Bread"));
     state = applyMutation(state, commands.completeTask(context, milk.taskId));
+    state = applyMutation(state, commands.setTheme(context, "ocean"));
 
     const data = exportData(state, new Date("2026-11-25T10:00:00.000Z"));
 
@@ -25,5 +26,6 @@ describe("exportData", () => {
       ["Bread", false],
       ["Milk", true],
     ]);
+    expect(data.settings).toEqual({ theme: "ocean" });
   });
 });
