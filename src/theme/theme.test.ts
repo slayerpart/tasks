@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyTheme, defaultTheme } from "./theme.ts";
+import { contrast, mixOklch, parseColor } from "./color.ts";
+import { applyTheme, defaultTheme, themes, type Theme } from "./theme.ts";
 
 describe("applyTheme", () => {
   it("writes each token as a kebab-case CSS variable that follows the color scheme", () => {
@@ -16,5 +17,44 @@ describe("applyTheme", () => {
     expect(root.style.getPropertyValue("--color-completed-text")).toBe(
       `light-dark(${defaultTheme.completedText.light}, ${defaultTheme.completedText.dark})`,
     );
+  });
+});
+
+/** The contrast of two tokens of a theme in one color scheme. */
+function ratio(theme: Theme, scheme: "light" | "dark", a: keyof Theme, b: keyof Theme): number {
+  return contrast(parseColor(theme[a][scheme]), parseColor(theme[b][scheme]));
+}
+
+describe.each(Object.entries(themes))("the %s theme", (_, theme: Theme) => {
+  describe.each(["light", "dark"] as const)("in the %s color scheme", (scheme) => {
+    it("has 3:1 between the row text and every heat color", () => {
+      const start = parseColor(theme.heatStart[scheme]);
+      const end = parseColor(theme.heatEnd[scheme]);
+      const text = parseColor(theme.rowText[scheme]);
+      // Rows mix the two colors by their place, in steps of at least a fifth.
+      for (let step = 0; step <= 20; step++) {
+        expect(contrast(mixOklch(start, end, step / 20), text)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it("has 3:1 between the row text and the swipe colors", () => {
+      expect(ratio(theme, scheme, "rowText", "swipeComplete")).toBeGreaterThanOrEqual(3);
+      expect(ratio(theme, scheme, "rowText", "swipeTrack")).toBeGreaterThanOrEqual(3);
+    });
+
+    it("has 4.5:1 between the row text and the delete color, which buttons use", () => {
+      expect(ratio(theme, scheme, "rowText", "swipeDelete")).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("has 4.5:1 for small text on the surfaces", () => {
+      expect(ratio(theme, scheme, "text", "surface")).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(theme, scheme, "errorText", "surface")).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(theme, scheme, "completedText", "surface")).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(theme, scheme, "completedText", "completedSurface")).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("has 3:1 between the focus ring and the surface", () => {
+      expect(ratio(theme, scheme, "focus", "surface")).toBeGreaterThanOrEqual(3);
+    });
   });
 });
