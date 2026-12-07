@@ -20,7 +20,8 @@ describe("inverseOf", () => {
 
         steps.forEach((next, index) => {
           const mutation = commandFor(state, context, next, index);
-          if (mutation === null) return;
+          // A setting has no undo. It does not change what the lists show.
+          if (mutation === null || mutation.type === "setTheme") return;
           const inverse = inverseOf(state, mutation, context);
           if (inverse === null) throw new Error(`${mutation.type} has no inverse.`);
           history.push({ before: state, inverse });

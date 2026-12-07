@@ -130,7 +130,7 @@
   align-items: center;
   padding-inline: 1.25rem;
   background: var(--color-heat-start);
-  color: oklch(100% 0 0);
+  color: var(--color-row-text);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -138,7 +138,7 @@
 }
 
 .pullPanel[data-armed="false"] {
-  color: oklch(100% 0 0 / 0.75);
+  color: color-mix(in oklch, var(--color-row-text) 75%, transparent);
 }
 
 /* The second stage of the pull goes up, not add. It looks different, so the user sees it. */
@@ -156,7 +156,7 @@
   align-items: center;
   padding-inline: 1.25rem;
   background: var(--color-swipe-delete);
-  color: oklch(100% 0 0);
+  color: var(--color-row-text);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -166,7 +166,7 @@
 }
 
 .clearPanel[data-armed="false"] {
-  color: oklch(100% 0 0 / 0.75);
+  color: color-mix(in oklch, var(--color-row-text) 75%, transparent);
 }
 
 .list {
@@ -179,14 +179,15 @@
 }
 
 .row {
-  /* Rows are white text on heat colors. The theme guarantees 3:1 for this large, bold text. */
+  /* Rows have the row text of the theme on heat colors. The theme guarantees 3:1 for this large,
+     bold text. */
   --row-surface: color-mix(
     in oklch,
     var(--color-heat-start),
     var(--color-heat-end) calc(var(--heat, 0) * 100%)
   );
-  --row-text: oklch(100% 0 0);
-  --row-focus: oklch(100% 0 0);
+  --row-text: var(--color-row-text);
+  --row-focus: var(--color-row-text);
 
   /* The row is the track that a swipe reveals. The content layer moves over it. */
   position: relative;
@@ -240,14 +241,14 @@
   translate: 0 -50%;
   clip-path: inset(max(0px, calc(50% - var(--pinch, 0px) / 2)) 0);
   background: var(--row-surface);
-  color: oklch(100% 0 0 / 0.75);
+  color: color-mix(in oklch, var(--color-row-text) 75%, transparent);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .pinchPanel[data-armed="true"] {
-  color: oklch(100% 0 0);
+  color: var(--color-row-text);
 }
 
 .screen[data-reordering],
@@ -270,7 +271,7 @@
   inline-size: 1.75rem;
   block-size: 1.75rem;
   fill: none;
-  stroke: oklch(100% 0 0);
+  stroke: var(--color-row-text);
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;

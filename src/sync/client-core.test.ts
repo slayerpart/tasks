@@ -51,6 +51,7 @@ describe("applyPull", () => {
       lastSeq: 2,
       lists: [...renamed.lists.values()],
       tasks: [...renamed.tasks.values()],
+      settings: null,
     };
 
     const next = applyPull(sync, pullRequest(sync, clientId), pull);
@@ -63,7 +64,14 @@ describe("applyPull", () => {
 
   it("keeps the changes that the pull does not confirm", () => {
     const { sync } = client();
-    const pull: PullChanges = { kind: "ok", version: 1, lastSeq: 1, lists: [], tasks: [] };
+    const pull: PullChanges = {
+      kind: "ok",
+      version: 1,
+      lastSeq: 1,
+      lists: [],
+      tasks: [],
+      settings: null,
+    };
 
     const next = applyPull(sync, pullRequest(sync, clientId), pull);
 
@@ -74,7 +82,14 @@ describe("applyPull", () => {
   it("ignores the response to a pull from an older version", () => {
     const { sync } = client();
     const old = { ...pullRequest(sync, clientId), since: 0 };
-    const pull: PullChanges = { kind: "ok", version: 1, lastSeq: 2, lists: [], tasks: [] };
+    const pull: PullChanges = {
+      kind: "ok",
+      version: 1,
+      lastSeq: 2,
+      lists: [],
+      tasks: [],
+      settings: null,
+    };
 
     expect(applyPull(sync, old, pull)).toBe(sync);
   });

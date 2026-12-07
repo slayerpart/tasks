@@ -102,9 +102,9 @@ export const themes = {
   },
   frost: {
     ...neutral,
-    focus: accent(265, 0.13),
-    heatStart: same("oklch(46% 0.16 278)"),
-    heatEnd: same("oklch(62% 0.1 232)"),
+    focus: accent(235, 0.1),
+    heatStart: same("oklch(44% 0.07 245)"),
+    heatEnd: same("oklch(62% 0.045 220)"),
   },
   neon: {
     ...neutral,
@@ -129,7 +129,8 @@ export const themes = {
     text: { light: "#4c4f69", dark: "#cdd6f4" },
     focus: { light: "#8839ef", dark: "#cba6f7" },
     heatStart: { light: "#d20f39", dark: "#f38ba8" },
-    heatEnd: { light: "#e64553", dark: "#fab387" },
+    // Peach misses the contrast with the light row text, so Latte goes from red to mauve.
+    heatEnd: { light: "#8839ef", dark: "#fab387" },
     rowText: { light: "#eff1f5", dark: "#11111b" },
     completedSurface: { light: "#e6e9ef", dark: "#313244" },
     completedText: { light: "#5c5f77", dark: "#a6adc8" },

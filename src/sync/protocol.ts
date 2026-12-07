@@ -1,11 +1,11 @@
 import type { Mutation } from "../model/mutations.ts";
-import type { Brand, Task, TaskList } from "../model/types.ts";
+import type { Brand, Settings, Task, TaskList } from "../model/types.ts";
 
 /**
  * The version of the sync protocol. Change it for each change that old clients cannot read.
  * The server rejects requests with another version, and the client then asks for a reload.
  */
-export const protocolVersion = 1;
+export const protocolVersion = 2;
 
 /** A random ID for each local database. A new one comes after the local data is wiped. */
 export type ClientId = Brand<string, "ClientId">;
@@ -42,6 +42,8 @@ export type PullResponse =
       /** The rows that changed after `since`, deleted rows included. */
       readonly lists: readonly TaskList[];
       readonly tasks: readonly Task[];
+      /** The settings, or null when they did not change after `since`. */
+      readonly settings: Settings | null;
     }
   | { readonly kind: "updateRequired" };
 

@@ -1,5 +1,5 @@
 import type { Mutation } from "../model/mutations.ts";
-import type { State } from "../model/types.ts";
+import { emptyState, type State } from "../model/types.ts";
 import { randomUuid } from "../model/uuid.ts";
 import { localState } from "../sync/client-core.ts";
 import type { ClientId, OutboxEntry } from "../sync/protocol.ts";
@@ -12,7 +12,7 @@ export interface MemoryLocalStore extends LocalStore {
 
 export function createMemoryLocalStore(
   initial: Omit<StoredSync, "clientId"> & { readonly clientId?: ClientId } = {
-    base: { lists: new Map(), tasks: new Map() },
+    base: emptyState,
     outbox: [],
     version: 0,
     account: null,
@@ -47,7 +47,7 @@ export function createMemoryLocalStore(
       for (const task of pull.tasks) tasks.set(task.id, task);
       sync = {
         ...sync,
-        base: { lists, tasks },
+        base: { lists, tasks, settings: pull.settings ?? sync.base.settings },
         version: pull.version,
         account: { id: account.id, email: account.email },
         outbox: sync.outbox.filter((entry) => entry.seq > pull.lastSeq),
@@ -61,7 +61,7 @@ export function createMemoryLocalStore(
     },
     wipe: () => {
       sync = {
-        base: { lists: new Map(), tasks: new Map() },
+        base: emptyState,
         outbox: [],
         version: 0,
         account: null,

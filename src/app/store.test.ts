@@ -166,7 +166,14 @@ describe("undo", () => {
       if (confirmed === undefined) throw new Error("Setup failed.");
       await device.confirmPull(
         0,
-        { kind: "ok", version: 1, lastSeq: 1, lists: [{ ...confirmed, title: "Home" }], tasks: [] },
+        {
+          kind: "ok",
+          version: 1,
+          lastSeq: 1,
+          lists: [{ ...confirmed, title: "Home" }],
+          tasks: [],
+          settings: null,
+        },
         { id: "user-a", email: "a@example.com" },
       );
       await reload();
@@ -199,7 +206,14 @@ describe("undo", () => {
       if (saved === undefined) throw new Error("Setup failed.");
       await device.confirmPull(
         0,
-        { kind: "ok", version: 1, lastSeq: 0, lists: [{ ...saved, title: "Home" }], tasks: [] },
+        {
+          kind: "ok",
+          version: 1,
+          lastSeq: 0,
+          lists: [{ ...saved, title: "Home" }],
+          tasks: [],
+          settings: null,
+        },
         { id: "user-a", email: "a@example.com" },
       );
       // An own change that is not saved yet is in the state before and after the reload.

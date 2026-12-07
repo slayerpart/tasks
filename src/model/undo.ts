@@ -86,10 +86,12 @@ export function inverseOf(
       if (tasks.length === 0) return null;
       return { ...mutationBase(context), type: "uncompleteTasks", tasks };
     }
-    // Undo does not undo itself. Each of these comes only from an undo.
+    // Undo does not undo itself: each of the first three comes only from an undo. A setting is
+    // not a change to the lists, and the user changes it back in the settings.
     case "restoreList":
     case "restoreTasks":
     case "uncompleteTasks":
+    case "setTheme":
       return null;
   }
 }

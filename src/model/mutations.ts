@@ -63,6 +63,8 @@ export type Mutation = MutationBase &
         readonly type: "uncompleteTasks";
         readonly tasks: readonly { readonly taskId: TaskId; readonly order: OrderKey }[];
       }
+    /** Chooses the color theme on all devices of the user. */
+    | { readonly type: "setTheme"; readonly theme: string }
   );
 
 export type MutationOf<Type extends Mutation["type"]> = Extract<Mutation, { readonly type: Type }>;
@@ -92,5 +94,8 @@ export function referencedIds(mutation: Mutation): {
       return { listIds: [], taskIds: mutation.taskIds };
     case "uncompleteTasks":
       return { listIds: [], taskIds: mutation.tasks.map(({ taskId }) => taskId) };
+    // The settings are no row.
+    case "setTheme":
+      return { listIds: [], taskIds: [] };
   }
 }

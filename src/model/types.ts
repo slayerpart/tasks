@@ -31,9 +31,21 @@ export interface Task {
   readonly deletedAt: IsoTimestamp | null;
 }
 
+/** The settings of the user that sync to all devices. */
+export interface Settings {
+  /**
+   * The ID of the color theme, or null for the default. A device shows the default for an ID
+   * that it does not know, for example a theme of a newer version of the app.
+   */
+  readonly theme: string | null;
+}
+
 export interface State {
   readonly lists: ReadonlyMap<ListId, TaskList>;
   readonly tasks: ReadonlyMap<TaskId, Task>;
+  readonly settings: Settings;
 }
 
-export const emptyState: State = { lists: new Map(), tasks: new Map() };
+export const emptySettings: Settings = { theme: null };
+
+export const emptyState: State = { lists: new Map(), tasks: new Map(), settings: emptySettings };

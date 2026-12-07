@@ -35,6 +35,7 @@ function state(lists: readonly TaskList[], tasks: readonly Task[]): State {
   return {
     lists: new Map(lists.map((item) => [item.id, item])),
     tasks: new Map(tasks.map((item) => [item.id, item])),
+    settings: { theme: null },
   };
 }
 

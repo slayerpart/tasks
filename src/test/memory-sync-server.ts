@@ -16,6 +16,8 @@ interface UserData {
   version: number;
   /** The server version of each row, by row ID. */
   readonly versions: Map<string, number>;
+  /** The server version of the push that changed the settings last. */
+  settingsVersion: number;
   readonly lastSeqs: Map<ClientId, number>;
   /** The accepted mutations, in the order that the server applied them. */
   readonly accepted: Mutation[];
@@ -41,6 +43,7 @@ export function createMemorySyncServer(): MemorySyncServer {
         state: emptyState,
         version: 0,
         versions: new Map(),
+        settingsVersion: 0,
         lastSeqs: new Map(),
         accepted: [],
         rejected: [],
@@ -73,6 +76,7 @@ export function createMemorySyncServer(): MemorySyncServer {
     const rows: State = {
       lists: new Map([...data.state.lists].filter(([id]) => listIds.has(id))),
       tasks: new Map([...data.state.tasks].filter(([id]) => taskIds.has(id))),
+      settings: data.state.settings,
     };
     const result = applyPush({
       rows,
@@ -86,9 +90,11 @@ export function createMemorySyncServer(): MemorySyncServer {
     data.state = {
       lists: new Map([...data.state.lists, ...result.rows.lists]),
       tasks: new Map([...data.state.tasks, ...result.rows.tasks]),
+      settings: result.rows.settings,
     };
     const changed = [...result.changedListIds, ...result.changedTaskIds];
-    if (changed.length > 0) data.version++;
+    if (changed.length > 0 || result.settingsChanged) data.version++;
+    if (result.settingsChanged) data.settingsVersion = data.version;
     for (const id of changed) {
       owners.set(id, userId);
       data.versions.set(id, data.version);
@@ -106,6 +112,7 @@ export function createMemorySyncServer(): MemorySyncServer {
       lastSeq: data.lastSeqs.get(request.clientId) ?? 0,
       lists: [...data.state.lists.values()].filter((list) => isNew(list.id)),
       tasks: [...data.state.tasks.values()].filter((task) => isNew(task.id)),
+      settings: data.settingsVersion > request.since ? data.state.settings : null,
     };
   }
 }

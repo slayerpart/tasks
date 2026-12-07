@@ -28,7 +28,7 @@ export function rowIdsOf(entries: readonly OutboxEntry[]): {
 }
 
 export interface PushInput {
-  /** The rows of the user among `rowIdsOf(entries)`. */
+  /** The rows of the user among `rowIdsOf(entries)`, and the settings of the user. */
   readonly rows: State;
   /** The IDs among `rowIdsOf(entries)` that belong to other users. */
   readonly foreignIds: ReadonlySet<string>;
@@ -48,6 +48,8 @@ export interface PushResult {
   /** The rows that changed. They get a new server version. */
   readonly changedListIds: readonly ListId[];
   readonly changedTaskIds: readonly TaskId[];
+  /** True when the settings changed. They get a new server version. */
+  readonly settingsChanged: boolean;
 }
 
 /** True when the mutation changes only rows of the user, and adds tasks only to their lists. */
@@ -92,6 +94,7 @@ export function applyPush({ rows, foreignIds, lastSeq, entries }: PushInput): Pu
     rejected,
     changedListIds: changedListIds.map(([id]) => id),
     changedTaskIds: changedTaskIds.map(([id]) => id),
+    settingsChanged: next.settings !== rows.settings,
   };
 }
 

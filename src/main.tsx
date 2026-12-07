@@ -13,7 +13,8 @@ import { createAccount } from "./sync/account.ts";
 import { createAccountTransport, createHttpTransport } from "./sync/http.ts";
 import { SyncProvider } from "./sync/sync-context.tsx";
 import { createSyncEngine } from "./sync/sync-engine.ts";
-import { applyTheme, defaultTheme } from "./theme/theme.ts";
+import { createAppearanceStore, themeOrDefault } from "./theme/appearance.ts";
+import { AppearanceProvider } from "./theme/appearance-context.tsx";
 import { guardAgainstTextSelection } from "./ui/selection-guard.ts";
 import "./styles/global.css";
 
@@ -27,11 +28,19 @@ async function main(): Promise<void> {
   if (container === null) {
     throw new Error("The #root element is missing from index.html.");
   }
-  applyTheme(defaultTheme, document.documentElement);
+  // Before the first render, so the page never shows another theme first.
+  const appearance = createAppearanceStore(window, document.documentElement);
   guardAgainstTextSelection(document);
   startRouting();
 
   const store = await openAppStore(await openLocalStore(databaseName));
+  // The theme of the account wins over the copy of the last start, also after a sync.
+  const showTheme = () => {
+    const theme = themeOrDefault(store.getSnapshot().state.settings.theme);
+    if (theme !== appearance.get().theme) appearance.set({ ...appearance.get(), theme });
+  };
+  showTheme();
+  store.subscribe(showTheme);
   const engine = createSyncEngine({
     store,
     transport: createHttpTransport(),
@@ -65,7 +74,9 @@ async function main(): Promise<void> {
       <StoreProvider store={store}>
         <FeedbackProvider feedback={feedback}>
           <SyncProvider engine={engine} account={account}>
-            <App />
+            <AppearanceProvider store={appearance}>
+              <App />
+            </AppearanceProvider>
           </SyncProvider>
         </FeedbackProvider>
       </StoreProvider>

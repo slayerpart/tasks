@@ -191,6 +191,28 @@ test("a task that comes from the other device lights up one time", async ({
     .toEqual(["Bread"]);
 });
 
+test("the theme syncs to the other device, but light or dark stays on each device", async ({
+  page,
+  other,
+}, testInfo) => {
+  const email = uniqueEmail("ada", testInfo.project.name);
+  await openLists(page);
+  await signInFromLists(page, email);
+  await openLists(other);
+  await signInFromLists(other, email);
+  await synced(other);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: "Ocean" }).check();
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await synced(page);
+  await reopen(other);
+
+  await other.getByRole("link", { name: "Settings" }).click();
+  await expect(other.getByRole("radio", { name: "Ocean" })).toBeChecked();
+  await expect(other.getByRole("radio", { name: "System" })).toBeChecked();
+});
+
 test("changes that two devices make offline meet when they are online again", async ({
   page,
   other,

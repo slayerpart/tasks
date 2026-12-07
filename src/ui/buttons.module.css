@@ -37,7 +37,7 @@
   composes: button;
   border-color: transparent;
   background: var(--color-swipe-delete);
-  color: oklch(100% 0 0);
+  color: var(--color-row-text);
 }
 
 @media (hover: hover) {

@@ -132,6 +132,10 @@ export const syncUsers = pgTable("sync_users", {
     .references(() => user.id, { onDelete: "cascade" }),
   /** The highest server version of the rows of the user. */
   version: version("version").notNull().default(0),
+  /** The settings of the user. Null is the default theme. */
+  theme: text("theme"),
+  /** The server version of the push that changed the settings last. */
+  settingsVersion: version("settings_version").notNull().default(0),
 });
 
 /** The last outbox entry of each client that the server has applied or rejected. */

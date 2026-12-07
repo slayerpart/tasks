@@ -160,6 +160,10 @@ export function clearCompleted(
 }
 
 /** Completes the open tasks that the list shows now. */
+export function setTheme(context: CommandContext, theme: string): MutationOf<"setTheme"> {
+  return { ...mutationBase(context), type: "setTheme", theme };
+}
+
 export function completeTasks(
   state: State,
   context: CommandContext,

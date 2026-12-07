@@ -122,6 +122,7 @@ describe("LocalStore", () => {
       lastSeq: pending[1]?.seq ?? 0,
       lists: [...confirmed.lists.values()],
       tasks: [...confirmed.tasks.values()],
+      settings: { theme: "ocean" },
     };
 
     expect(await store.confirmPull(0, pull, userA)).toBe(true);
@@ -131,9 +132,12 @@ describe("LocalStore", () => {
 
     const sync = await reopened.loadSync();
     expect(sync).toMatchObject({ version: 7, account: userA });
-    expect(sync.base).toEqual(confirmed);
+    expect(sync.base).toEqual({ ...confirmed, settings: { theme: "ocean" } });
     expect(sync.outbox).toEqual(pending.slice(2));
-    expect(await reopened.load()).toEqual(mutations.reduce(applyMutation, emptyState));
+    expect(await reopened.load()).toEqual({
+      ...mutations.reduce(applyMutation, emptyState),
+      settings: { theme: "ocean" },
+    });
   });
 
   it("ignores a pull from another version than the stored one", async () => {
@@ -141,7 +145,14 @@ describe("LocalStore", () => {
     const [createList] = sampleMutations();
     if (createList === undefined) throw new Error("Setup failed.");
     await store.commit(createList);
-    const pull: PullChanges = { kind: "ok", version: 3, lastSeq: 1, lists: [], tasks: [] };
+    const pull: PullChanges = {
+      kind: "ok",
+      version: 3,
+      lastSeq: 1,
+      lists: [],
+      tasks: [],
+      settings: null,
+    };
 
     expect(await store.confirmPull(2, pull, userA)).toBe(false);
 
@@ -165,7 +176,11 @@ describe("LocalStore", () => {
     const { store } = await freshStore();
     for (const mutation of sampleMutations()) await store.commit(mutation);
     const before = await store.loadSync();
-    await store.confirmPull(0, { kind: "ok", version: 1, lastSeq: 0, lists: [], tasks: [] }, userA);
+    await store.confirmPull(
+      0,
+      { kind: "ok", version: 1, lastSeq: 0, lists: [], tasks: [], settings: null },
+      userA,
+    );
 
     await store.wipe();
 
@@ -227,6 +242,31 @@ describe("LocalStore", () => {
       account: null,
       base: emptyState,
       outbox: [{ seq: 1, mutation }],
+    });
+  });
+
+  it("keeps the sync data of a version 3 device, which has no confirmed settings yet", async () => {
+    const name = `test-${crypto.randomUUID()}`;
+    const old = await openDB(name, 3, {
+      upgrade(database) {
+        database.createObjectStore("lists", { keyPath: "id" });
+        database.createObjectStore("tasks", { keyPath: "id" });
+        database.createObjectStore("outbox", { autoIncrement: true });
+        database.createObjectStore("meta");
+      },
+    });
+    await old.put("meta", { clientId: "client-v3", version: 5, account: userA }, "sync");
+    old.close();
+
+    const store = await openLocalStore(name);
+    openStores.push({ name, store });
+
+    expect(await store.loadSync()).toEqual({
+      clientId: "client-v3",
+      version: 5,
+      account: userA,
+      base: emptyState,
+      outbox: [],
     });
   });
 });

@@ -70,6 +70,9 @@ export function applyMutation(state: State, mutation: Mutation): State {
         (next, { taskId, order }) => updateTask(next, taskId, at, { completedAt: null, order }),
         state,
       );
+    case "setTheme":
+      if (state.settings.theme === mutation.theme) return state;
+      return { ...state, settings: { ...state.settings, theme: mutation.theme } };
     case "restoreTasks":
       return mutation.taskIds.reduce((next, taskId) => {
         const task = next.tasks.get(taskId);

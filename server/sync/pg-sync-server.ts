@@ -45,7 +45,7 @@ export function createPgSyncServer(db: Database): SyncServer {
         await tx.insert(syncUsers).values({ userId }).onConflictDoNothing();
         // The lock makes the pushes of one user run one by one, so versions never interleave.
         const [user] = await tx
-          .select({ version: syncUsers.version })
+          .select({ version: syncUsers.version, theme: syncUsers.theme })
           .from(syncUsers)
           .where(eq(syncUsers.userId, userId))
           .for("update");
@@ -73,6 +73,7 @@ export function createPgSyncServer(db: Database): SyncServer {
         const rows: State = {
           lists: new Map(listRows.filter(own).map((row) => [row.id as ListId, listOf(row)])),
           tasks: new Map(taskRows.filter(own).map((row) => [row.id as TaskId, taskOf(row)])),
+          settings: { theme: user?.theme ?? null },
         };
         const foreignIds = new Set(
           [...listRows, ...taskRows].filter((row) => !own(row)).map((row) => row.id),
@@ -81,9 +82,19 @@ export function createPgSyncServer(db: Database): SyncServer {
         const lastSeq = client?.lastSeq ?? 0;
         const result = applyPush({ rows, foreignIds, lastSeq, entries: request.entries });
 
-        if (result.changedListIds.length + result.changedTaskIds.length > 0) {
+        const rowsChanged = result.changedListIds.length + result.changedTaskIds.length > 0;
+        if (rowsChanged || result.settingsChanged) {
           const next = (user?.version ?? 0) + 1;
-          await tx.update(syncUsers).set({ version: next }).where(eq(syncUsers.userId, userId));
+          await tx
+            .update(syncUsers)
+            .set({
+              version: next,
+              ...(result.settingsChanged && {
+                theme: result.rows.settings.theme,
+                settingsVersion: next,
+              }),
+            })
+            .where(eq(syncUsers.userId, userId));
           // Lists first, because a new task needs its list.
           for (const id of result.changedListIds) {
             const list = result.rows.lists.get(id);
@@ -150,7 +161,11 @@ export function createPgSyncServer(db: Database): SyncServer {
       return db.transaction(
         async (tx) => {
           const [user] = await tx
-            .select({ version: syncUsers.version })
+            .select({
+              version: syncUsers.version,
+              theme: syncUsers.theme,
+              settingsVersion: syncUsers.settingsVersion,
+            })
             .from(syncUsers)
             .where(eq(syncUsers.userId, userId));
           const [client] = await tx
@@ -171,6 +186,10 @@ export function createPgSyncServer(db: Database): SyncServer {
             lastSeq: client?.lastSeq ?? 0,
             lists: listRows.map(listOf),
             tasks: taskRows.map(taskOf),
+            settings:
+              user !== undefined && user.settingsVersion > request.since
+                ? { theme: user.theme }
+                : null,
           } as const;
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },

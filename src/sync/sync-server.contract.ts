@@ -49,6 +49,47 @@ function groceries() {
  */
 export function describeSyncServer(name: string, create: () => Promise<SyncServer>): void {
   describe(name, () => {
+    it("keeps the theme of each user, and gives it only after it changed", async () => {
+      const server = await create();
+      const context = testContext("a");
+      await push(
+        server,
+        userA,
+        clientA,
+        commands.setTheme(context, "ocean"),
+        commands.setTheme(context, "dusk"),
+      );
+
+      const first = ok(await pull(server, userA, clientA));
+      const again = ok(await pull(server, userA, clientA, first.version));
+      const ofB = ok(await pull(server, userB, clientB));
+
+      // The last change wins.
+      expect(first.settings).toEqual({ theme: "dusk" });
+      expect(first.lastSeq).toBe(2);
+      expect(again.settings).toBeNull();
+      expect(ofB.settings).toBeNull();
+    });
+
+    it("gives the theme again after a later change, also when no row changed", async () => {
+      const server = await create();
+      const context = testContext("a");
+      const { list } = groceries();
+      await push(server, userA, clientA, list);
+      const before = ok(await pull(server, userA, clientA));
+
+      await server.push(userA, {
+        protocol: protocolVersion,
+        clientId: clientA,
+        entries: [{ seq: 2, mutation: commands.setTheme(context, "frost") }],
+      });
+      const after = ok(await pull(server, userA, clientA, before.version));
+
+      expect(after.version).toBeGreaterThan(before.version);
+      expect(after.settings).toEqual({ theme: "frost" });
+      expect(after.lists).toEqual([]);
+    });
+
     it("returns all rows of the user on the first pull", async () => {
       const server = await create();
       const { list, milk } = groceries();
@@ -110,7 +151,14 @@ export function describeSyncServer(name: string, create: () => Promise<SyncServe
 
       const pulled = ok(await pull(server, userB, clientB));
 
-      expect(pulled).toEqual({ kind: "ok", version: 0, lastSeq: 0, lists: [], tasks: [] });
+      expect(pulled).toEqual({
+        kind: "ok",
+        version: 0,
+        lastSeq: 0,
+        lists: [],
+        tasks: [],
+        settings: null,
+      });
     });
 
     it("rejects the changes of a user on the rows of another user", async () => {
@@ -131,7 +179,14 @@ export function describeSyncServer(name: string, create: () => Promise<SyncServe
       expect(ofA.lists.map((row) => row.title)).toEqual(["Groceries"]);
       expect(ofA.tasks.map((row) => row.title)).toEqual(["Milk"]);
       const ofB = ok(await pull(server, userB, clientB));
-      expect(ofB).toEqual({ kind: "ok", version: 0, lastSeq: 3, lists: [], tasks: [] });
+      expect(ofB).toEqual({
+        kind: "ok",
+        version: 0,
+        lastSeq: 3,
+        lists: [],
+        tasks: [],
+        settings: null,
+      });
     });
 
     it("asks a client with another protocol version for an update, and changes nothing", async () => {

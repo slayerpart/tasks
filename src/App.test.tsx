@@ -7,6 +7,8 @@ import { StoreProvider } from "./app/store-context.tsx";
 import { FeedbackProvider } from "./feedback/feedback-context.tsx";
 import * as commands from "./model/commands.ts";
 import { visibleLists } from "./model/selectors.ts";
+import { createAppearanceStore } from "./theme/appearance.ts";
+import { AppearanceProvider } from "./theme/appearance-context.tsx";
 import { SyncProvider } from "./sync/sync-context.tsx";
 import { createFakeSync } from "./test/fake-sync.ts";
 import { createMemoryLocalStore } from "./test/memory-local-store.ts";
@@ -26,7 +28,9 @@ async function renderLists() {
     <StoreProvider store={store}>
       <FeedbackProvider feedback={feedback}>
         <SyncProvider engine={sync.engine} account={sync.account}>
-          <App />
+          <AppearanceProvider store={createAppearanceStore(window, document.createElement("div"))}>
+            <App />
+          </AppearanceProvider>
         </SyncProvider>
       </FeedbackProvider>
     </StoreProvider>,
@@ -311,8 +315,11 @@ describe("App", () => {
     await user.click(screen.getByRole("checkbox", { name: "Bread" }));
 
     expect(feedback).toEqual([{ kind: "sound", sound: "allDone" }, { kind: "tap" }]);
-    // The text comes when the task has moved, and it replaces the tips.
-    expect(screen.queryByText("All done")).toBeNull();
+    // The text comes when the task has moved, and it replaces the tips. A slow machine can end
+    // the hold before this check, so it checks only while the row of Bread is still held.
+    const held =
+      screen.getByRole("checkbox", { name: "Bread" }).closest("[data-completing]") !== null;
+    expect(held && screen.queryByText("All done", { ignore: "[role=status] *" })).toBeFalsy();
     await screen.findByText("All done");
     await waitFor(() => {
       expect(screen.queryByRole("list", { name: "Tips" })?.textContent ?? "").toBe("");

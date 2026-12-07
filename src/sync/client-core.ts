@@ -46,7 +46,7 @@ export function applyPull(sync: ClientSync, request: PullRequest, pull: PullChan
   const tasks = new Map(sync.base.tasks);
   for (const task of pull.tasks) tasks.set(task.id, task);
   return {
-    base: { lists, tasks },
+    base: { lists, tasks, settings: pull.settings ?? sync.base.settings },
     version: pull.version,
     outbox: sync.outbox.filter((entry) => entry.seq > pull.lastSeq),
   };

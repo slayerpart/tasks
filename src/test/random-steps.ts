@@ -39,7 +39,8 @@ export type Step =
   | { readonly type: "uncomplete"; readonly list: number; readonly pick: number }
   | { readonly type: "move"; readonly list: number; readonly pick: number; readonly to: number }
   | { readonly type: "delete"; readonly list: number; readonly pick: number }
-  | { readonly type: "clear"; readonly list: number };
+  | { readonly type: "clear"; readonly list: number }
+  | { readonly type: "setTheme"; readonly theme: string };
 
 const list = fc.nat();
 export const step: fc.Arbitrary<Step> = fc.oneof(
@@ -55,6 +56,7 @@ export const step: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ type: fc.constant("move"), list, pick: fc.nat(), to: fc.nat() }),
   fc.record({ type: fc.constant("delete"), list, pick: fc.nat() }),
   fc.record({ type: fc.constant("clear"), list }),
+  fc.record({ type: fc.constant("setTheme"), theme: fc.constantFrom("heat", "ocean", "dusk") }),
 );
 
 /** Turns a generated step into the command that the UI would send, if it can run now. */
@@ -64,6 +66,7 @@ export function commandFor(
   step: Step,
   count: number,
 ): Mutation | null {
+  if (step.type === "setTheme") return commands.setTheme(context, step.theme);
   const lists = visibleLists(state);
   if (step.type === "createList") {
     return commands.createList(state, context, step.at % (lists.length + 1), `L${String(count)}`);

@@ -25,6 +25,8 @@ class Invalid extends Error {}
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const timePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const orderKeyPattern = /^[0-9A-Za-z]+$/;
+/** The server does not know the themes. A newer app can send a theme that this server lacks. */
+const themePattern = /^[a-z][0-9A-Za-z]{0,31}$/;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -58,6 +60,13 @@ function time(value: unknown, what: string): string {
 function title(value: unknown): string {
   if (typeof value !== "string" || value.length > maxTitleLength) {
     throw new Invalid(`title must be a string of at most ${String(maxTitleLength)} characters.`);
+  }
+  return value;
+}
+
+function theme(value: unknown): string {
+  if (typeof value !== "string" || !themePattern.test(value)) {
+    throw new Invalid("theme must be an ID of at most 32 letters and digits.");
   }
   return value;
 }
@@ -151,6 +160,8 @@ function mutation(value: unknown): Mutation {
         listId: listId(fields["listId"]),
         taskIds: taskIds(fields["taskIds"]),
       };
+    case "setTheme":
+      return { ...base, type, theme: theme(fields["theme"]) };
     case "uncompleteTasks":
       return {
         ...base,

@@ -5,6 +5,8 @@ import { App } from "../../App.tsx";
 import { openAppStore } from "../../app/store.ts";
 import { StoreProvider } from "../../app/store-context.tsx";
 import { FeedbackProvider } from "../../feedback/feedback-context.tsx";
+import { createAppearanceStore } from "../../theme/appearance.ts";
+import { AppearanceProvider } from "../../theme/appearance-context.tsx";
 import { SyncProvider } from "../../sync/sync-context.tsx";
 import { createFakeSync, type FakeSyncState } from "../../test/fake-sync.ts";
 import { createMemoryLocalStore } from "../../test/memory-local-store.ts";
@@ -22,7 +24,9 @@ async function renderAt(path: string, sync: Partial<FakeSyncState> = {}) {
     <StoreProvider store={store}>
       <FeedbackProvider feedback={createRecordingFeedback().feedback}>
         <SyncProvider engine={fake.engine} account={fake.account}>
-          <App />
+          <AppearanceProvider store={createAppearanceStore(window, document.createElement("div"))}>
+            <App />
+          </AppearanceProvider>
         </SyncProvider>
       </FeedbackProvider>
     </StoreProvider>,
@@ -34,6 +38,26 @@ const settingsHeading = () => screen.queryByRole("heading", { level: 1, name: "S
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("appearance", () => {
+  it("offers every theme and light or dark, and marks the choice", async () => {
+    const { user } = await renderAt("/settings");
+    const checked = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name }).checked;
+
+    expect(within(screen.getByRole("group", { name: "Theme" })).getAllByRole("radio")).toHaveLength(
+      10,
+    );
+    expect(checked("Heat")).toBe(true);
+    expect(checked("System")).toBe(true);
+
+    await user.click(screen.getByRole("radio", { name: "Tokyo Night" }));
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
+
+    expect(checked("Tokyo Night")).toBe(true);
+    expect(checked("Heat")).toBe(false);
+    expect(checked("Dark")).toBe(true);
+  });
 });
 
 describe("settings", () => {

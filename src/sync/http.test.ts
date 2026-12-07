@@ -16,11 +16,13 @@ function answering(response: () => Response) {
 
 describe("createHttpTransport", () => {
   it("pulls with the version in the query, and reads the changes", async () => {
-    const changes = { kind: "ok", version: 4, lastSeq: 0, lists: [], tasks: [] };
+    const changes = { kind: "ok", version: 4, lastSeq: 0, lists: [], tasks: [], settings: null };
     const { transport, requests } = answering(() => Response.json(changes));
 
     expect(await transport.pull(pull)).toEqual({ kind: "ok", value: changes });
-    expect(requests[0]?.url).toBe(`/api/sync/pull?protocol=1&clientId=client&since=3`);
+    expect(requests[0]?.url).toBe(
+      `/api/sync/pull?protocol=${String(protocolVersion)}&clientId=client&since=3`,
+    );
     expect(requests[0]?.init?.credentials).toBe("same-origin");
   });
 

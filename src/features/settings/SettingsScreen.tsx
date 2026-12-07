@@ -13,6 +13,7 @@ import {
 } from "../../sync/sync-context.tsx";
 import buttons from "../../ui/buttons.module.css";
 import { Dialog } from "../../ui/Dialog.tsx";
+import { AppearanceSection } from "./AppearanceSection.tsx";
 import { takeStartFocus } from "../../ui/start-focus.ts";
 import rows from "../rows/rows.module.css";
 import styles from "./SettingsScreen.module.css";
@@ -86,6 +87,7 @@ export function SettingsScreen() {
         </h1>
       </header>
       <AccountSection />
+      <AppearanceSection />
     </section>
   );
 }

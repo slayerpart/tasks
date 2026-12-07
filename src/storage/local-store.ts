@@ -1,6 +1,14 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Mutation } from "../model/mutations.ts";
-import type { ListId, State, Task, TaskId, TaskList } from "../model/types.ts";
+import {
+  emptySettings,
+  type ListId,
+  type Settings,
+  type State,
+  type Task,
+  type TaskId,
+  type TaskList,
+} from "../model/types.ts";
 import { randomUuid } from "../model/uuid.ts";
 import { localState } from "../sync/client-core.ts";
 import type { ClientId, OutboxEntry, PullChanges } from "../sync/protocol.ts";
@@ -18,6 +26,8 @@ export interface SyncMeta {
   readonly version: number;
   /** The account that the confirmed rows and the outbox belong to. Null before the first sync. */
   readonly account: SyncAccount | null;
+  /** The settings as the server confirmed them. */
+  readonly settings: Settings;
 }
 
 interface LocalDbSchema extends DBSchema {
@@ -33,11 +43,12 @@ interface LocalDbSchema extends DBSchema {
  * - 1: `lists` and `tasks` held the rows with all changes applied.
  * - 2: they hold the confirmed rows, and the changes in the outbox go on top.
  * - 3: the meta holds the account with its email, in place of `accountId`.
+ * - 4: the meta holds the confirmed settings.
  */
-const schemaVersion = 3;
+const schemaVersion = 4;
 
-/** All that the sync engine needs from the device. */
-export interface StoredSync extends SyncMeta {
+/** All that the sync engine needs from the device. The settings are in `base`. */
+export interface StoredSync extends Omit<SyncMeta, "settings"> {
   readonly base: State;
   readonly outbox: readonly OutboxEntry[];
 }
@@ -64,7 +75,7 @@ export interface LocalStore {
 }
 
 function newMeta(): SyncMeta {
-  return { clientId: randomUuid() as ClientId, version: 0, account: null };
+  return { clientId: randomUuid() as ClientId, version: 0, account: null, settings: emptySettings };
 }
 
 export async function openLocalStore(name: string): Promise<LocalStore> {
@@ -87,15 +98,26 @@ export async function openLocalStore(name: string): Promise<LocalStore> {
       } else if (oldVersion < 3) {
         // No version 2 device ever synced: its `accountId` is always null. Keep its client ID.
         const meta = transaction.objectStore("meta");
+        void meta.get("sync").then((old) =>
+          meta.put(
+            old === undefined
+              ? newMeta()
+              : {
+                  clientId: old.clientId,
+                  version: old.version,
+                  account: null,
+                  settings: emptySettings,
+                },
+            "sync",
+          ),
+        );
+      } else if (oldVersion < 4) {
+        // The server had no settings before, so none are confirmed yet.
+        const meta = transaction.objectStore("meta");
         void meta
           .get("sync")
           .then((old) =>
-            meta.put(
-              old === undefined
-                ? newMeta()
-                : { clientId: old.clientId, version: old.version, account: null },
-              "sync",
-            ),
+            meta.put(old === undefined ? newMeta() : { ...old, settings: emptySettings }, "sync"),
           );
       }
     },
@@ -143,11 +165,13 @@ async function loadSync(db: IDBPDatabase<LocalDbSchema>): Promise<StoredSync> {
     tx.done,
   ]);
   if (meta === undefined) throw new Error("The sync data of the device is missing.");
+  const { settings, ...rest } = meta;
   return {
-    ...meta,
+    ...rest,
     base: {
       lists: new Map(lists.map((list) => [list.id, list])),
       tasks: new Map(tasks.map((task) => [task.id, task])),
+      settings,
     },
     outbox: entries(keys, mutations),
   };
@@ -188,7 +212,12 @@ async function confirmPull(
     ...pull.tasks.map((task) => taskStore.put(task)),
     tx.objectStore("outbox").delete(IDBKeyRange.upperBound(pull.lastSeq)),
     metaStore.put(
-      { ...meta, version: pull.version, account: { id: account.id, email: account.email } },
+      {
+        ...meta,
+        version: pull.version,
+        account: { id: account.id, email: account.email },
+        settings: pull.settings ?? meta.settings,
+      },
       "sync",
     ),
     tx.done,
