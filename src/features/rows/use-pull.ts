@@ -92,7 +92,14 @@ export function usePull({
       opacity: useTransform(y, [-8, 0], [1, 0]),
     },
   } as const satisfies Pull["panels"];
-  const [armed, setArmed] = useState<PullAction | null>(null);
+  const [armed, setArmedState] = useState<PullAction | null>(null);
+  // Moves can come faster than renders. The checks use the newest value, not the rendered one,
+  // so a threshold gives one haptic tap.
+  const armedNow = useRef<PullAction | null>(null);
+  function setArmed(next: PullAction | null): void {
+    armedNow.current = next;
+    setArmedState(next);
+  }
   /** Where the list was when the touch began. A touch can catch it on its way back. */
   const start = useRef(0);
   /** The pulls that the page position allowed when the touch began. */
@@ -110,7 +117,7 @@ export function usePull({
     ({ first, last, tap, movement: [, distance], cancel }) => {
       if (paused) {
         cancel();
-        if (armed !== null) setArmed(null);
+        if (armedNow.current !== null) setArmed(null);
         settle();
         return;
       }
@@ -131,7 +138,7 @@ export function usePull({
       });
       if (!last) {
         y.set(offset);
-        if (next !== armed) {
+        if (next !== armedNow.current) {
           setArmed(next);
           if (next !== null) haptics.tap();
         }

@@ -87,10 +87,15 @@ test("the lists screen keeps its scroll position when the user comes back up", a
     Array.from({ length: 20 }, (_, index) => `List ${String(index + 1)}`),
   );
   await link(page, "List 18").scrollIntoViewIfNeeded();
-  const scrolled = await page.evaluate(() => window.scrollY);
-  expect(scrolled).toBeGreaterThan(200);
 
-  await link(page, "List 18").click();
+  // The new rows can still move into their places. A Playwright click could then scroll the
+  // page before it clicks. So the page reads its place and clicks in one task.
+  const scrolled = await link(page, "List 18").evaluate((element) => {
+    const place = window.scrollY;
+    if (element instanceof HTMLElement) element.click();
+    return place;
+  });
+  expect(scrolled).toBeGreaterThan(200);
   await expect(page.getByRole("heading", { level: 1, name: "List 18" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.getByRole("link", { name: "Lists" }).click();

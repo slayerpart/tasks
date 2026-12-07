@@ -1,5 +1,5 @@
 import type { Mutation } from "./mutations.ts";
-import type { IsoTimestamp, ListId, State, Task, TaskId, TaskList } from "./types.ts";
+import type { IsoTimestamp, ListId, OrderKey, State, Task, TaskId, TaskList } from "./types.ts";
 
 type ListPatch = Partial<Pick<TaskList, "title" | "order" | "deletedAt">>;
 type TaskPatch = Partial<Pick<Task, "title" | "order" | "completedAt" | "deletedAt">>;
@@ -51,7 +51,7 @@ export function applyMutation(state: State, mutation: Mutation): State {
     case "renameTask":
       return updateTask(state, mutation.taskId, at, { title: mutation.title });
     case "completeTask":
-      return completeOne(state, mutation.taskId, at, mutation.completedAt ?? at);
+      return completeOne(state, mutation.taskId, at, mutation.completedAt ?? at, mutation.order);
     case "uncompleteTask":
       return updateTask(state, mutation.taskId, at, { completedAt: null, order: mutation.order });
     case "moveTask":
@@ -80,9 +80,15 @@ export function applyMutation(state: State, mutation: Mutation): State {
 }
 
 /** A completed task keeps its completion time. */
-function completeOne(state: State, id: TaskId, at: IsoTimestamp, completedAt: IsoTimestamp): State {
+function completeOne(
+  state: State,
+  id: TaskId,
+  at: IsoTimestamp,
+  completedAt: IsoTimestamp,
+  order?: OrderKey,
+): State {
   if (state.tasks.get(id)?.completedAt != null) return state;
-  return updateTask(state, id, at, { completedAt });
+  return updateTask(state, id, at, order === undefined ? { completedAt } : { completedAt, order });
 }
 
 function putList(state: State, list: TaskList): State {

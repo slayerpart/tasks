@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pull } from "./gestures.ts";
+import { pull, recordVibrations } from "./gestures.ts";
 import { openFirstList } from "./app.ts";
 
 async function addTasks(page: Page, titles: readonly string[]): Promise<void> {
@@ -22,6 +22,20 @@ function titles(page: Page): Promise<string[]> {
 
 test.beforeEach(async ({ page }) => {
   await openFirstList(page);
+});
+
+test("a fast pull vibrates once, also when all its moves come in one frame", async ({ page }) => {
+  await addTasks(page, ["Milk", "Bread"]);
+  const vibrations = await recordVibrations(page);
+  await page.reload();
+  const before = await vibrations();
+
+  await pull(page.getByRole("button", { name: "Edit Milk" }), 140, {
+    release: false,
+    oneFrame: true,
+  });
+
+  expect((await vibrations()) - before).toBe(1);
 });
 
 test("a pull down past one row adds a task at the top", async ({ page }) => {

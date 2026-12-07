@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { swipe } from "./gestures.ts";
+import { recordVibrations, swipe } from "./gestures.ts";
 import { openFirstList } from "./app.ts";
 
 async function addTasks(page: Page, titles: readonly string[]): Promise<void> {
@@ -123,26 +123,25 @@ for (const [direction, distance] of [
   test(`a swipe to the ${direction} vibrates once when it passes the threshold`, async ({
     page,
   }) => {
-    // The test records each vibration. Browsers without the vibration API get it, too.
-    await page.addInitScript(() => {
-      const calls: unknown[] = [];
-      Object.defineProperty(window, "vibrations", { value: calls });
-      Object.defineProperty(navigator, "vibrate", {
-        configurable: true,
-        value: (pattern: unknown) => {
-          calls.push(pattern);
-          return true;
-        },
-      });
-    });
+    const vibrations = await recordVibrations(page);
     // The tasks from beforeEach stay after the reload.
     await page.reload();
-    const vibrations = () =>
-      page.evaluate(() => (Reflect.get(window, "vibrations") as unknown[]).length);
     const before = await vibrations();
 
     // The finger stays down past the threshold, so only the threshold can vibrate.
     await swipe(row(page, "Milk"), distance, { release: false });
+
+    expect((await vibrations()) - before).toBe(1);
+  });
+
+  test(`a fast swipe to the ${direction} vibrates once, also when all its moves come in one frame`, async ({
+    page,
+  }) => {
+    const vibrations = await recordVibrations(page);
+    await page.reload();
+    const before = await vibrations();
+
+    await swipe(row(page, "Milk"), distance, { release: false, oneFrame: true });
 
     expect((await vibrations()) - before).toBe(1);
   });

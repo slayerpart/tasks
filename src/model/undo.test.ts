@@ -11,7 +11,8 @@ import { inverseOf } from "./undo.ts";
 describe("inverseOf", () => {
   it("undoes any series of changes, one by one, back to the start", () => {
     fc.assert(
-      fc.property(fc.array(step, { maxLength: 40 }), (steps) => {
+      // Long series find rare cases, for example a task completed together with others.
+      fc.property(fc.array(step, { maxLength: 40, size: "max" }), (steps) => {
         const context = testContext();
         const first = commands.createList(emptyState, context, 0, "Groceries");
         let state = applyMutation(emptyState, first);
@@ -70,6 +71,27 @@ describe("inverseOf", () => {
     if (inverse === null) throw new Error("Complete all has no inverse.");
 
     state = applyMutation(applyMutation(state, completeAll), inverse);
+
+    expect(visible(state, list.listId)).toEqual(visible(before, list.listId));
+  });
+
+  it("gives an undone task its old place among tasks that were completed together", () => {
+    const context = testContext();
+    const list = commands.createList(emptyState, context, 0, "Groceries");
+    let state = applyMutation(emptyState, list);
+    for (const title of ["Milk", "Bread", "Eggs"]) {
+      state = applyMutation(state, commands.createTask(state, context, list.listId, 0, title));
+    }
+    // All tasks get one completion time, so their order keys alone give their order.
+    state = applyMutation(state, commands.completeTasks(state, context, list.listId));
+    const before = state;
+    const bread = completedTasks(state, list.listId)[1];
+    if (bread === undefined) throw new Error("Setup failed.");
+    const uncomplete = commands.uncompleteTask(state, context, bread.id);
+    const inverse = inverseOf(state, uncomplete, context);
+    if (inverse === null) throw new Error("Uncomplete has no inverse.");
+
+    state = applyMutation(applyMutation(state, uncomplete), inverse);
 
     expect(visible(state, list.listId)).toEqual(visible(before, list.listId));
   });

@@ -11,6 +11,8 @@ interface DragOptions {
   readonly endHoldMs?: number;
   /** False keeps the pointer down at the end, to look at the screen during the gesture. */
   readonly release?: boolean;
+  /** True sends all moves in one frame, as a fast finger on a slow phone does. */
+  readonly oneFrame?: boolean;
 }
 
 /** Drags a pointer sideways from the center of an element. */
@@ -40,7 +42,14 @@ async function drag(
   target: Locator,
   dx: number,
   dy: number,
-  { steps = 8, pointerType = "touch", holdMs = 0, endHoldMs = 0, release = true }: DragOptions = {},
+  {
+    steps = 8,
+    pointerType = "touch",
+    holdMs = 0,
+    endHoldMs = 0,
+    release = true,
+    oneFrame = false,
+  }: DragOptions = {},
 ): Promise<void> {
   await target.evaluate(
     async (element, options) => {
@@ -75,7 +84,7 @@ async function drag(
       fire("pointerdown", 0);
       await wait(options.holdMs);
       for (let step = 1; step <= options.steps; step++) {
-        await nextFrame();
+        if (!options.oneFrame || step === 1) await nextFrame();
         fire("pointermove", step / options.steps);
       }
       await nextFrame();
@@ -87,7 +96,7 @@ async function drag(
         new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
       );
     },
-    { dx, dy, steps, pointerType, holdMs, endHoldMs, release },
+    { dx, dy, steps, pointerType, holdMs, endHoldMs, release, oneFrame },
   );
 }
 
@@ -165,4 +174,23 @@ export async function spreadApart(
       release,
     },
   );
+}
+
+/**
+ * Records each vibration of the page from its next load on. Browsers without the vibration
+ * API get it, too. Returns a function that reads the number of vibrations.
+ */
+export async function recordVibrations(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(() => {
+    const calls: unknown[] = [];
+    Object.defineProperty(window, "vibrations", { value: calls });
+    Object.defineProperty(navigator, "vibrate", {
+      configurable: true,
+      value: (pattern: unknown) => {
+        calls.push(pattern);
+        return true;
+      },
+    });
+  });
+  return () => page.evaluate(() => (Reflect.get(window, "vibrations") as unknown[]).length);
 }

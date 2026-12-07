@@ -1,6 +1,6 @@
 import { useDrag } from "@use-gesture/react";
 import { animate, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
-import { useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
 import { rowSpring } from "../../ui/motion.ts";
 import { armedAction, releaseAction, type SwipeAction } from "./swipe.ts";
@@ -29,7 +29,14 @@ export function useSwipe(
   onSwipe: (action: SwipeAction) => void,
 ): Swipe {
   const x = useMotionValue(0);
-  const [armed, setArmed] = useState<SwipeAction | null>(null);
+  const [armed, setArmedState] = useState<SwipeAction | null>(null);
+  // Moves can come faster than renders. The checks use the newest value, not the rendered one,
+  // so a threshold gives one haptic tap.
+  const armedNow = useRef<SwipeAction | null>(null);
+  function setArmed(next: SwipeAction | null): void {
+    armedNow.current = next;
+    setArmedState(next);
+  }
   const clickGuard = useClickGuard();
   const reducedMotion = useReducedMotion();
   const { haptics } = useFeedback();
@@ -46,7 +53,7 @@ export function useSwipe(
     ({ first, last, tap, cancel, offset: [offset], velocity: [speed], direction: [dir] }) => {
       if (paused) {
         cancel();
-        if (armed !== null) setArmed(null);
+        if (armedNow.current !== null) setArmed(null);
         settle(0, 0);
         return;
       }
@@ -55,7 +62,7 @@ export function useSwipe(
       if (!last) {
         x.set(offset);
         const next = armedAction(offset, width);
-        if (next !== armed) {
+        if (next !== armedNow.current) {
           setArmed(next);
           if (next !== null) haptics.tap();
         }

@@ -127,14 +127,15 @@ function mutation(value: unknown): Mutation {
     case "renameTask":
       return { ...base, type, taskId: taskId(fields["taskId"]), title: title(fields["title"]) };
     case "completeTask":
-      return fields["completedAt"] === undefined
-        ? { ...base, type, taskId: taskId(fields["taskId"]) }
-        : {
-            ...base,
-            type,
-            taskId: taskId(fields["taskId"]),
-            completedAt: time(fields["completedAt"], "completedAt"),
-          };
+      return {
+        ...base,
+        type,
+        taskId: taskId(fields["taskId"]),
+        ...(fields["completedAt"] !== undefined && {
+          completedAt: time(fields["completedAt"], "completedAt"),
+        }),
+        ...(fields["order"] !== undefined && { order: orderKey(fields["order"]) }),
+      };
     case "uncompleteTask":
     case "moveTask":
       return { ...base, type, taskId: taskId(fields["taskId"]), order: orderKey(fields["order"]) };

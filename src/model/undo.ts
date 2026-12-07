@@ -63,6 +63,7 @@ export function inverseOf(
         type: "completeTask",
         taskId: task.id,
         completedAt: task.completedAt,
+        order: task.order,
       };
     }
     case "moveTask": {

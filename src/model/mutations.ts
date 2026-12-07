@@ -37,6 +37,11 @@ export type Mutation = MutationBase &
         readonly taskId: TaskId;
         /** The completion time. Undo gives the old time, so the task gets its old place back. */
         readonly completedAt?: IsoTimestamp;
+        /**
+         * The order key. Undo gives the old key, because tasks with one completion time keep
+         * their order by it.
+         */
+        readonly order?: OrderKey;
       }
     | { readonly type: "uncompleteTask"; readonly taskId: TaskId; readonly order: OrderKey }
     | { readonly type: "moveTask"; readonly taskId: TaskId; readonly order: OrderKey }
