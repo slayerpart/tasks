@@ -4,6 +4,7 @@ import { displayLists } from "../../model/selectors.ts";
 import type { ListId } from "../../model/types.ts";
 import styles from "./ListSwitcher.module.css";
 import { switcherOptions, type SwitcherOption } from "./switcher-options.ts";
+import { focusElement } from "../../ui/input-modality.ts";
 
 /** What the user chose in the switcher. */
 export type SwitcherChoice =
@@ -68,7 +69,7 @@ export function ListSwitcher({
         returnFocus.current.closest<HTMLElement>("[data-row-id]")?.dataset["rowId"] ?? null;
       dialog.showModal();
       // Browsers do not agree on the first focus in a dialog without `autofocus`.
-      dialog.querySelector("input")?.focus();
+      focusElement(dialog.querySelector("input"));
       return;
     }
     const back = returnFocus.current;
@@ -78,7 +79,7 @@ export function ListSwitcher({
     dialog.close();
     // The element can be gone, or be on a screen that leaves.
     if (back instanceof HTMLElement && back.isConnected && back.closest("[inert]") === null) {
-      back.focus({ preventScroll: true });
+      focusElement(back, { preventScroll: true });
     } else {
       onFocusLost(returnRow.current);
     }

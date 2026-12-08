@@ -64,6 +64,23 @@
   }
 }
 
+/* A press shows at once, also on touch screens, which show no focus ring after a tap. */
+.undo:active {
+  background: color-mix(in oklch, currentColor 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .undo {
+    transition:
+      background-color 100ms ease-out,
+      scale 100ms ease-out;
+  }
+
+  .undo:active {
+    scale: 0.94;
+  }
+}
+
 /* The default focus color has too little contrast on the dark toast. */
 .undo:focus-visible {
   outline-color: currentColor;

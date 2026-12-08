@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./Dialog.module.css";
+import { focusElement } from "./input-modality.ts";
 
 interface DialogProps {
   readonly open: boolean;
@@ -35,7 +36,7 @@ export function Dialog({ open, title, onClose, alert, step, children }: DialogPr
       return;
     }
     if (!dialog.open) dialog.showModal();
-    dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    focusElement(dialog.querySelector<HTMLElement>("[data-initial-focus]"));
   }, [open, step]);
 
   return (

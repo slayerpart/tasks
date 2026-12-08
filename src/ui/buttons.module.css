@@ -61,6 +61,31 @@
   }
 }
 
+/* A press shows at once, also on touch screens, which show no focus ring after a tap. */
+.button:not([aria-disabled="true"]):active {
+  background: color-mix(in oklch, var(--color-text) 12%, transparent);
+}
+
+.primary:not([aria-disabled="true"]):active {
+  background: color-mix(in oklch, var(--color-text) 80%, var(--color-surface));
+}
+
+.danger:not([aria-disabled="true"]):active {
+  background: color-mix(in oklch, var(--color-swipe-delete) 80%, black);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition:
+      background-color 100ms ease-out,
+      scale 100ms ease-out;
+  }
+
+  .button:not([aria-disabled="true"]):active {
+    scale: 0.98;
+  }
+}
+
 /* Buttons side by side, or one above the other on a narrow screen. */
 .group {
   display: grid;

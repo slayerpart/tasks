@@ -39,6 +39,7 @@ import { holdInPlace, useCompletingHold, type ShownTask } from "./completing-hol
 import { previewOrder } from "./preview-order.ts";
 import { hintsFor } from "./task-hints.ts";
 import { TaskRow, type RowControl } from "./TaskRow.tsx";
+import { focusElement } from "../../ui/input-modality.ts";
 
 const context = commands.browserCommandContext;
 
@@ -176,7 +177,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     );
     // A focus scrolls only to a row outside the viewport. The scroll padding also keeps a
     // row clear of the undo toast, and only `scrollIntoView` uses it.
-    target?.focus({ preventScroll: true });
+    focusElement(target, { preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
   });
 
@@ -284,7 +285,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
   /** Escape closes a new task. The focus goes back to the active task, or else to the screen. */
   function cancelDraft(): void {
     setDraft(null);
-    if (tabbableId === null) screenRef.current?.focus({ preventScroll: true });
+    if (tabbableId === null) focusElement(screenRef.current, { preventScroll: true });
     else requestFocus({ taskId: tabbableId, control: "title" });
   }
 
@@ -355,7 +356,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     // The focus goes to the last open task, which is now at the end of the list.
     const lastOpen = items[openCount - 1];
     if (lastOpen === undefined) {
-      addButtonRef.current?.focus();
+      focusElement(addButtonRef.current);
     } else {
       setActiveId(lastOpen.task.id);
       requestFocus({ taskId: lastOpen.task.id, control: "title" });
@@ -370,7 +371,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
       requestFocus({ taskId: neighbor.task.id, control: "title" });
     } else {
       // The last task leaves. The focus stays in the screen, so its shortcuts still work.
-      screenRef.current?.focus({ preventScroll: true });
+      focusElement(screenRef.current, { preventScroll: true });
     }
   }
 
@@ -383,7 +384,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
     const next = items.slice(index + 1).find(isOpen) ?? items.slice(0, index).findLast(isOpen);
     if (next === undefined) {
       // No open task is left. The focus stays in the screen, so its shortcuts still work.
-      screenRef.current?.focus({ preventScroll: true });
+      focusElement(screenRef.current, { preventScroll: true });
       return;
     }
     setActiveId(next.task.id);
@@ -624,7 +625,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
           const control = listRef.current?.querySelector<HTMLElement>(
             `[data-row-id="${target.task.id}"] [data-control="title"]`,
           );
-          control?.focus({ preventScroll: true });
+          focusElement(control, { preventScroll: true });
           control?.scrollIntoView({ block: "nearest" });
         }
       }}

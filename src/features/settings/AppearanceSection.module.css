@@ -75,6 +75,17 @@
   display: block;
 }
 
+/* A press shows at once, also on touch screens, which show no focus ring after a tap. */
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: scale 100ms ease-out;
+  }
+
+  .theme:active .card {
+    scale: 0.96;
+  }
+}
+
 .card {
   display: grid;
   gap: 0.5rem;
@@ -142,6 +153,10 @@
   border-radius: 0.5rem;
   font-weight: 600;
   text-align: center;
+}
+
+.scheme:active .schemeName {
+  background: color-mix(in oklch, var(--color-text) 10%, transparent);
 }
 
 .scheme:has(.radio:checked) .schemeName {

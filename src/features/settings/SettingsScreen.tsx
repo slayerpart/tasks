@@ -21,6 +21,7 @@ import { providerNames } from "./providers.ts";
 import { takeStartFocus } from "../../ui/start-focus.ts";
 import rows from "../rows/rows.module.css";
 import styles from "./SettingsScreen.module.css";
+import { focusElement } from "../../ui/input-modality.ts";
 
 /** The path that the provider sends the browser back to. */
 const returnPath = routePath({ screen: "settings" });
@@ -208,7 +209,7 @@ function AccountSection() {
   useEffect(() => {
     if (!focusSection.current || resolving) return;
     focusSection.current = false;
-    sectionRef.current?.focus({ preventScroll: true });
+    focusElement(sectionRef.current, { preventScroll: true });
   }, [resolving]);
 
   return (

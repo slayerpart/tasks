@@ -17,6 +17,23 @@
   }
 }
 
+/* A press shows at once, also on touch screens, which show no focus ring after a tap. */
+.button:active {
+  background: color-mix(in oklch, currentColor 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition:
+      background-color 100ms ease-out,
+      scale 100ms ease-out;
+  }
+
+  .button:active {
+    scale: 0.94;
+  }
+}
+
 /* The menu floats above the list and the toast. Its code places it next to the button. */
 .menu {
   position: fixed;
@@ -54,6 +71,10 @@
 
 .item:not([aria-disabled="true"]):is(:hover, :focus) {
   background: color-mix(in oklch, currentColor 10%, transparent);
+}
+
+.item:not([aria-disabled="true"]):active {
+  background: color-mix(in oklch, currentColor 18%, transparent);
 }
 
 /* The fill shows which item has the focus. The ring shows it again for the keyboard. */

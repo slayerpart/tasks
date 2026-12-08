@@ -24,6 +24,7 @@ import type { ListId } from "./model/types.ts";
 import { SyncStatusBar } from "./sync/SyncStatusBar.tsx";
 import { ScreenTransition, type Transition } from "./ui/ScreenTransition.tsx";
 import { isSwitcherKey } from "./ui/shortcuts.ts";
+import { focusElement } from "./ui/input-modality.ts";
 
 const appName = "Tasks";
 
@@ -57,7 +58,7 @@ function focusScreen(rowId: string | null): void {
       : screen?.querySelector<HTMLElement>(
           `[data-row-id="${rowId}"] :is([data-control="title"], [data-control="open"])`,
         );
-  (row ?? screen?.querySelector<HTMLElement>('section[tabindex="-1"]'))?.focus({
+  focusElement(row ?? screen?.querySelector<HTMLElement>('section[tabindex="-1"]'), {
     preventScroll: true,
   });
 }

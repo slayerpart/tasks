@@ -100,6 +100,23 @@
   }
 }
 
+/* A press shows at once, also on touch screens, which show no focus ring after a tap. */
+:is(.back, .add):active {
+  background: color-mix(in oklch, currentColor 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.back, .add) {
+    transition:
+      background-color 100ms ease-out,
+      scale 100ms ease-out;
+  }
+
+  :is(.back, .add):active {
+    scale: 0.94;
+  }
+}
+
 /*
  * The pull panel waits above the list, hidden by this clip, until a pull moves the list down.
  * The clip cuts only above the list. Rows that a pull moves down, and a lifted row that is

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import styles from "./Menu.module.css";
+import { focusElement } from "./input-modality.ts";
 
 export interface MenuItem {
   readonly label: string;
@@ -71,7 +72,7 @@ export function Menu({ label, icon, items, button, arrowKeysOpen = true }: MenuP
 
   function close(returnFocus: boolean): void {
     setOpen(null);
-    if (returnFocus) buttonRef.current?.focus();
+    if (returnFocus) focusElement(buttonRef.current);
   }
 
   // A press outside the menu closes it. The focus goes where the press puts it, as after the
@@ -192,7 +193,7 @@ function MenuList({ id, label, items, initialFocus, anchorRef, menuRef, onClose 
 
   useEffect(() => {
     const all = menuItems(menuRef.current);
-    (initialFocus === "first" ? all[0] : all.at(-1))?.focus();
+    focusElement(initialFocus === "first" ? all[0] : all.at(-1));
   }, [initialFocus, menuRef]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
@@ -206,7 +207,7 @@ function MenuList({ id, label, items, initialFocus, anchorRef, menuRef, onClose 
     }[event.key];
     if (target !== undefined) {
       event.preventDefault();
-      target.focus();
+      focusElement(target);
     } else if (event.key === "Escape" || event.key === "Tab") {
       // The menu is at the end of the page, so Tab would leave the page. The focus goes back
       // to the button, which is the place of the menu in the tab order.

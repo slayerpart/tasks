@@ -38,6 +38,7 @@ import { useReorder } from "../rows/use-reorder.ts";
 import { FindListButton } from "../switcher/FindListButton.tsx";
 import { listHintsFor } from "./list-hints.ts";
 import { ListRow, type ListControl } from "./ListRow.tsx";
+import { focusElement } from "../../ui/input-modality.ts";
 
 const context = commands.browserCommandContext;
 
@@ -158,7 +159,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
     );
     // A focus scrolls only to a row outside the viewport. The scroll padding also keeps a
     // row clear of the undo toast, and only `scrollIntoView` uses it.
-    target?.focus({ preventScroll: true });
+    focusElement(target, { preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
   });
 
@@ -258,7 +259,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
   /** Escape closes a new list. The focus goes back to the active list, or else to the screen. */
   function cancelDraft(): void {
     setDraft(null);
-    if (tabbableId === null) screenRef.current?.focus({ preventScroll: true });
+    if (tabbableId === null) focusElement(screenRef.current, { preventScroll: true });
     else requestFocus({ listId: tabbableId, control: "open" });
   }
 
@@ -311,7 +312,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
       requestFocus({ listId: neighbor.list.id, control: "open" });
     } else {
       // The last list leaves. The focus stays in the screen, so its shortcuts still work.
-      screenRef.current?.focus({ preventScroll: true });
+      focusElement(screenRef.current, { preventScroll: true });
     }
   }
 
@@ -534,7 +535,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
           const control = listRef.current?.querySelector<HTMLElement>(
             `[data-row-id="${target.list.id}"] [data-control="open"]`,
           );
-          control?.focus({ preventScroll: true });
+          focusElement(control, { preventScroll: true });
           control?.scrollIntoView({ block: "nearest" });
         }
       }}

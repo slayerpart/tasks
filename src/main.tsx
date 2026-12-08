@@ -18,6 +18,7 @@ import { SyncProvider } from "./sync/sync-context.tsx";
 import { createSyncEngine } from "./sync/sync-engine.ts";
 import { createAppearanceStore, themeOrDefault } from "./theme/appearance.ts";
 import { AppearanceProvider } from "./theme/appearance-context.tsx";
+import { trackInputModality } from "./ui/input-modality.ts";
 import { guardAgainstTextSelection } from "./ui/selection-guard.ts";
 import { currentInputMode } from "./ui/use-input-mode.ts";
 import { registerSW } from "virtual:pwa-register";
@@ -36,6 +37,10 @@ async function main(): Promise<void> {
   // Before the first render, so the page never shows another theme first.
   const appearance = createAppearanceStore(window, document.documentElement);
   guardAgainstTextSelection(document);
+  // Focus rings show after keys, and not after a touch or a click.
+  trackInputModality(document);
+  // iOS shows `:active` styles only when the page listens for touches. It does nothing more.
+  document.addEventListener("touchstart", () => undefined, { passive: true });
   // The app starts without a network. A new version waits for the next start.
   registerSW({ immediate: true });
   startRouting();
