@@ -5,11 +5,22 @@ function textBox(element: HTMLElement): DOMRect {
   return range.getBoundingClientRect();
 }
 
+/** The font of a title. The copy of a title changes from the font of one title to the other. */
+function fontOf(style: CSSStyleDeclaration) {
+  return {
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    letterSpacing: style.letterSpacing,
+  };
+}
+
 /**
  * Moves a copy of a title from `source` to `target`, so the title of a list stays on the screen
  * while it turns from a row title into the screen title, or back. The copy changes its place,
- * its size and its color. The real titles are transparent during the flight. The copy is only
- * decoration: assistive technology and the pointer do not see it.
+ * its font size, its weight, its letter spacing and its color. It does not scale, so its last
+ * frame is the same as the title where it lands, and its text stays sharp. The real titles are
+ * transparent during the flight. The copy is only decoration: assistive technology and the
+ * pointer do not see it.
  * Returns a function that ends the flight at once.
  */
 export function flyTitle(source: HTMLElement, target: HTMLElement, durationMs: number): () => void {
@@ -17,6 +28,8 @@ export function flyTitle(source: HTMLElement, target: HTMLElement, durationMs: n
   const to = textBox(target);
   const sourceStyle = getComputedStyle(source);
   const targetStyle = getComputedStyle(target);
+  const fromFont = fontOf(sourceStyle);
+  const toFont = fontOf(targetStyle);
 
   const copy = document.createElement("span");
   copy.textContent = source.textContent;
@@ -30,19 +43,20 @@ export function flyTitle(source: HTMLElement, target: HTMLElement, durationMs: n
     padding: "0",
     whiteSpace: "nowrap",
     pointerEvents: "none",
-    transformOrigin: "0 0",
     fontFamily: sourceStyle.fontFamily,
-    fontSize: sourceStyle.fontSize,
-    fontWeight: sourceStyle.fontWeight,
-    letterSpacing: sourceStyle.letterSpacing,
     lineHeight: "normal",
   } satisfies Partial<CSSStyleDeclaration>);
   document.body.append(copy);
-  // The copy has its own line height, so its text box can start a little lower or higher.
-  const own = textBox(copy);
-  const left = from.left - own.left;
-  const top = from.top - own.top;
-  const scale = from.height > 0 ? to.height / from.height : 1;
+  // The copy has its own line height, so its text box can start a little lower or higher. The
+  // difference changes with the font size, so the copy measures it for both fonts.
+  const offset = (font: ReturnType<typeof fontOf>) => {
+    Object.assign(copy.style, font);
+    return textBox(copy);
+  };
+  const ownTo = offset(toFont);
+  const ownFrom = offset(fromFont);
+  const place = (box: DOMRect, own: DOMRect) =>
+    `translate(${String(box.left - own.left)}px, ${String(box.top - own.top)}px)`;
 
   const targetOpacity = target.style.opacity;
   source.style.opacity = "0";
@@ -50,11 +64,8 @@ export function flyTitle(source: HTMLElement, target: HTMLElement, durationMs: n
 
   const flight = copy.animate(
     [
-      { transform: `translate(${String(left)}px, ${String(top)}px)`, color: sourceStyle.color },
-      {
-        transform: `translate(${String(left + to.left - from.left)}px, ${String(top + to.top - from.top)}px) scale(${String(scale)})`,
-        color: targetStyle.color,
-      },
+      { transform: place(from, ownFrom), color: sourceStyle.color, ...fromFont },
+      { transform: place(to, ownTo), color: targetStyle.color, ...toFont },
     ],
     // Fast at the start, so the title leaves its old place at once.
     { duration: durationMs, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)", fill: "both" },
