@@ -24,6 +24,11 @@ export interface Account {
    * session if there is one.
    */
   deleteDeviceData(): Promise<void>;
+  /**
+   * Deletes the account with all its data on the server and on this device. The app then
+   * starts again as on a new device. Without the server, nothing changes.
+   */
+  deleteAccount(): Promise<AccountFailure | { readonly kind: "signInAgain" } | null>;
 }
 
 export interface AccountOptions {
@@ -78,6 +83,12 @@ export function createAccount(options: AccountOptions): Account {
       return failure;
     },
     deleteDeviceData,
+    async deleteAccount() {
+      const result = await transport.deleteAccount();
+      if (result.kind !== "ok") return result;
+      await deleteDeviceData();
+      return null;
+    },
   };
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { openAppStore, type AppStore } from "../app/store.ts";
+import { isUntouchedEmptyFirstList, openAppStore, type AppStore } from "../app/store.ts";
 import * as commands from "../model/commands.ts";
 import { openTasks, visibleLists } from "../model/selectors.ts";
+import { isUntouchedTutorial, tutorialMutations } from "../model/tutorial.ts";
 import type { State } from "../model/types.ts";
 import { createMemoryLocalStore, type MemoryLocalStore } from "../test/memory-local-store.ts";
 import { createMemorySyncServer, type MemorySyncServer } from "../test/memory-sync-server.ts";
@@ -83,9 +84,21 @@ interface Device {
   user: SessionUser | null;
 }
 
-async function device(server: MemorySyncServer, network: Network, user: SessionUser | null) {
+/** A new device. With `tutorial`, it starts with the tutorial list, as the app does. */
+async function device(
+  server: MemorySyncServer,
+  network: Network,
+  user: SessionUser | null,
+  tutorial = false,
+) {
   const local = createMemoryLocalStore();
-  const store = await openAppStore(local, testContext(crypto.randomUUID()));
+  const store = await openAppStore(
+    local,
+    testContext(crypto.randomUUID()),
+    tutorial
+      ? (state, context) => tutorialMutations(state, context, "touch")
+      : (state, context) => [commands.createList(state, context, 0, "Tasks")],
+  );
   const clock = manualClock();
   const result: Device = {
     store,
@@ -95,7 +108,7 @@ async function device(server: MemorySyncServer, network: Network, user: SessionU
     engine: createSyncEngine({
       store,
       transport: transport(server, network, () => result.user),
-      firstListTitle: "Tasks",
+      isUntouchedFirstStart: tutorial ? isUntouchedTutorial : isUntouchedEmptyFirstList,
       clock,
     }),
   };
@@ -105,7 +118,11 @@ async function device(server: MemorySyncServer, network: Network, user: SessionU
 function setup() {
   const server = createMemorySyncServer();
   const network: Network = { online: true, updateRequired: false, pushes: 0 };
-  return { server, network, device: (user: SessionUser | null) => device(server, network, user) };
+  return {
+    server,
+    network,
+    device: (user: SessionUser | null, tutorial = false) => device(server, network, user, tutorial),
+  };
 }
 
 const listTitles = (state: State) => visibleLists(state).map((list) => list.title);
@@ -155,6 +172,37 @@ describe("sync engine", () => {
 
     expect(listTitles(laptop.store.getSnapshot().state)).toEqual(["Home"]);
     expect(listTitles(await laptop.local.load())).toEqual(["Home"]);
+  });
+
+  it("drops the untouched tutorial of a new device when the account has lists", async () => {
+    const { device: newDevice } = setup();
+    const phone = await newDevice(ada, true);
+    const tutorialId = firstListId(phone.store);
+    phone.store.dispatch(commands.renameList(testContext("p"), tutorialId, "Home"));
+    await phone.engine.syncNow();
+
+    const laptop = await newDevice(ada, true);
+    await laptop.engine.syncNow();
+
+    expect(listTitles(laptop.store.getSnapshot().state)).toEqual(["Home"]);
+    expect(await laptop.local.pendingMutations()).toEqual([]);
+  });
+
+  it("keeps a tutorial that the user used", async () => {
+    const { server, device: newDevice } = setup();
+    const phone = await newDevice(ada, true);
+    await phone.engine.syncNow();
+    const laptop = await newDevice(ada, true);
+    const [first] = openTasks(laptop.store.getSnapshot().state, firstListId(laptop.store));
+    if (first === undefined) throw new Error("Setup failed.");
+    laptop.store.dispatch(commands.completeTask(testContext("l"), first.id));
+
+    await laptop.engine.syncNow();
+
+    expect(listTitles(server.stateOf(ada.id as UserId))).toEqual([
+      "Getting started",
+      "Getting started",
+    ]);
   });
 
   it("merges the lists of a new device with changes into the account", async () => {

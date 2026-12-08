@@ -38,6 +38,8 @@ interface TaskRowProps {
   /** True when the user can drag this row to a new place now. */
   readonly reorderable: boolean;
   readonly dragging: boolean;
+  /** True while the row glides into its slot after a drop. It still follows `dragY`. */
+  readonly settling: boolean;
   /** The offset of the dragged row from its slot. Only the dragged row uses it. */
   readonly dragY: MotionValue<number>;
   readonly onReorderStart: (pointer: PointerStart) => void;
@@ -62,6 +64,7 @@ export function TaskRow({
   onKeyDown,
   reorderable,
   dragging,
+  settling,
   dragY,
   onReorderStart,
   pinchSide,
@@ -84,8 +87,9 @@ export function TaskRow({
   return (
     <motion.li
       // With reduced motion, rows jump to their place. No layout projection runs.
-      // The dragged row follows the pointer, so it has no layout animation either.
-      layout={reducedMotion === true || dragging || leaving ? false : "position"}
+      // The dragged row follows the pointer, and then `dragY` brings it into its slot, so it
+      // has no layout animation either.
+      layout={reducedMotion === true || dragging || settling || leaving ? false : "position"}
       transition={rowSpring}
       initial={skipEnterAnimation ? false : { opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
@@ -98,10 +102,11 @@ export function TaskRow({
       inert={!present}
       data-armed={swipe.armed ?? undefined}
       data-dragging={dragging || undefined}
+      data-settling={settling || undefined}
       data-pinch={pinchSide ?? undefined}
       style={{
         "--heat": item.kind === "completed" ? 0 : item.heat,
-        ...(dragging && { translate: dragTranslate }),
+        ...((dragging || settling) && { translate: dragTranslate }),
       }}
       onFocus={onFocus}
       onKeyDown={onKeyDown}

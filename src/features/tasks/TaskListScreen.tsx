@@ -542,6 +542,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
       pinchSide={pinch?.kind !== "insert" ? null : index < pinch.index ? "above" : "below"}
       pulse={pulse.keyFor(item.task.id)}
       dragging={reorder.drag?.id === item.task.id}
+      settling={reorder.settling === item.task.id}
       dragY={reorder.dragY}
       onReorderStart={(pointer) => {
         reorder.start(item.task.id, index, pointer);

@@ -40,6 +40,13 @@
   color: var(--color-row-text);
 }
 
+/* A button that starts a deletion. It stands out, but asks before anything goes. */
+.dangerOutline {
+  composes: button;
+  border-color: color-mix(in oklch, var(--color-error-text) 45%, transparent);
+  color: var(--color-error-text);
+}
+
 @media (hover: hover) {
   .button:not([aria-disabled="true"]):hover {
     background: color-mix(in oklch, var(--color-text) 6%, transparent);

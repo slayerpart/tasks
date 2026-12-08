@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openFirstList } from "./app.ts";
+import { openFirstList, startWithEmptyList } from "./app.ts";
 
 const listsHeading = { level: 1, name: "Lists" } as const;
 
@@ -66,7 +66,7 @@ test("an unknown list shows the lists screen", async ({ page }) => {
 
 test("Enter on a focused list opens it", async ({ page, hasTouch }) => {
   test.skip(hasTouch, "Touch screens have no keyboard.");
-  await page.goto("/");
+  await startWithEmptyList(page);
   // WebKit, as Safari, moves to links with Tab only when the user turns it on.
   await page.getByRole("link", { name: "Tasks", exact: true }).focus();
 
@@ -106,8 +106,8 @@ test("after a page load, the screen has the focus without a focus ring", async (
 
 test("after a page load, a keyboard user sees the focus ring again", async ({ page, hasTouch }) => {
   test.skip(hasTouch, "Touch screens have no keyboard.");
-  await page.goto("/");
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  // The helper ends with a page load.
+  await startWithEmptyList(page);
 
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("link", { name: "Tasks", exact: true })).toBeFocused();

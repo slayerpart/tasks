@@ -1,3 +1,4 @@
+import { safeStorage } from "../ui/safe-storage.ts";
 import { parseColor, toHex } from "./color.ts";
 import { faviconPath } from "./favicon.ts";
 import { applyTheme, defaultThemeId, themes, type ColorScheme, type ThemeId } from "./theme.ts";
@@ -126,13 +127,4 @@ export function createAppearanceStore(window: Window, root: HTMLElement): Appear
       return () => listeners.delete(listener);
     },
   };
-}
-
-/** The local storage, or one that keeps nothing when the browser blocks it. */
-function safeStorage(window: Window): Pick<Storage, "getItem" | "setItem"> {
-  try {
-    return window.localStorage;
-  } catch {
-    return { getItem: () => null, setItem: () => undefined };
-  }
 }

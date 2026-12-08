@@ -9,7 +9,9 @@ import type { AccountTransport, ServerResult } from "./http.ts";
 import type { SyncEngine } from "./sync-engine.ts";
 
 /** The account actions on a device with the first list in its outbox. */
-async function setup(server: { answer: "ok" | "offline" | "noSession" } = { answer: "ok" }) {
+async function setup(
+  server: { answer: "ok" | "offline" | "noSession"; sessionTooOld?: boolean } = { answer: "ok" },
+) {
   const local = createMemoryLocalStore();
   const store = await openAppStore(local, testContext("a"));
   const calls: string[] = [];
@@ -30,6 +32,11 @@ async function setup(server: { answer: "ok" | "offline" | "noSession" } = { answ
       answer("startSignIn", `https://provider.example/${provider}?back=${returnPath}`),
     signOut: () => answer("signOut", null),
     signOutEverywhere: () => answer("signOutEverywhere", null),
+    deleteAccount: () => {
+      if (server.sessionTooOld !== true) return answer("deleteAccount", null);
+      calls.push("deleteAccount");
+      return Promise.resolve({ kind: "signInAgain" });
+    },
   };
   const engine: SyncEngine = {
     getStatus: () => ({ kind: "synced", at: 0 }),
@@ -122,6 +129,26 @@ describe("account", () => {
 
     expect(calls).toEqual(["signOut", "sync"]);
     expect(await lists()).toBe(1);
+  });
+
+  it("deletes the account, then the data of the device, and starts again", async () => {
+    const { account, calls, lists } = await setup();
+
+    expect(await account.deleteAccount()).toBeNull();
+
+    expect(calls).toEqual(["deleteAccount", "stopSync", "restart"]);
+    expect(await lists()).toBe(0);
+  });
+
+  it("keeps the data when the server did not delete the account", async () => {
+    const offline = await setup({ answer: "offline" });
+    expect(await offline.account.deleteAccount()).toEqual({ kind: "offline" });
+    expect(await offline.lists()).toBe(1);
+
+    const tooOld = await setup({ answer: "ok", sessionTooOld: true });
+    expect(await tooOld.account.deleteAccount()).toEqual({ kind: "signInAgain" });
+    expect(tooOld.calls).toEqual(["deleteAccount"]);
+    expect(await tooOld.lists()).toBe(1);
   });
 
   it("deletes the data of the device", async () => {

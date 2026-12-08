@@ -65,6 +65,9 @@ export function createAuth(options: AuthOptions) {
     account: { accountLinking: { enabled: true }, encryptOAuthTokens: true },
     // The cookie lives 90 days, and each day of use moves the end by 90 days.
     session: { expiresIn: 90 * day, updateAge: day },
+    // A user can delete the account. The session must be at most a day old (the default of
+    // Better Auth), else the user signs in again first. The database deletes the data with it.
+    user: { deleteUser: { enabled: true } },
     advanced: {
       cookiePrefix: "tasks",
       // Better Auth skips this check when NODE_ENV is "test". The tests must see it.

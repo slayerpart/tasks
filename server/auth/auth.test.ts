@@ -1,9 +1,12 @@
+import { eq } from "drizzle-orm";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import * as commands from "../../src/model/commands.ts";
+import { emptyState } from "../../src/model/types.ts";
 import { protocolVersion } from "../../src/sync/protocol.ts";
 import type { Database } from "../db/database.ts";
-import { rateLimit } from "../db/schema.ts";
+import { lists, rateLimit, session, syncUsers, user } from "../db/schema.ts";
 import { createTestDatabase } from "../db/test-database.ts";
 import { createLocalServer } from "../dev/local-server.ts";
 import { nodeMiddleware } from "../node-adapter.ts";
@@ -19,6 +22,10 @@ afterEach(async () => {
 
 /** The API with the mock provider on a real port, because Better Auth calls the provider. */
 async function startServer(): Promise<string> {
+  return (await startServerWithDatabase()).origin;
+}
+
+async function startServerWithDatabase(): Promise<{ origin: string; db: Database }> {
   const db = await createTestDatabase();
   let handler: ((request: Request) => Promise<Response | null>) | null = null;
   const middleware = nodeMiddleware((request) => handler?.(request) ?? Promise.resolve(null));
@@ -33,7 +40,7 @@ async function startServer(): Promise<string> {
   const { port } = server.address() as AddressInfo;
   const origin = `http://127.0.0.1:${String(port)}`;
   handler = createLocalServer({ db, origin, mockOAuth: true });
-  return origin;
+  return { origin, db };
 }
 
 /** One browser: it keeps the cookies and sends them back. */
@@ -218,6 +225,55 @@ describe("sign-in", () => {
     const browser = new Browser(await startServer());
 
     expect((await browser.fetch("/api/nothing")).status).toBe(404);
+  });
+});
+
+describe("account deletion", () => {
+  /** Pushes a new list, so the user has data in the tables of the sync. */
+  async function pushList(browser: Browser): Promise<void> {
+    const list = commands.createList(emptyState, commands.browserCommandContext, 0, "Home");
+    const response = await browser.post("/api/sync/push", {
+      protocol: protocolVersion,
+      clientId: crypto.randomUUID(),
+      entries: [{ seq: 1, mutation: list }],
+    });
+    expect(response.status).toBe(200);
+  }
+
+  it("deletes the user with all data, and ends the sessions on all devices", async () => {
+    const { origin, db } = await startServerWithDatabase();
+    const phone = new Browser(origin);
+    const laptop = new Browser(origin);
+    await phone.signIn("ada@example.com");
+    await laptop.signIn("ada@example.com");
+    await pushList(phone);
+    const id = (await phone.userId()) ?? "";
+    expect(await db.select().from(lists).where(eq(lists.ownerId, id))).toHaveLength(1);
+
+    const deleted = await phone.post("/api/auth/delete-user");
+
+    expect(deleted.status).toBe(200);
+    expect(await db.select().from(user).where(eq(user.id, id))).toEqual([]);
+    expect(await db.select().from(lists).where(eq(lists.ownerId, id))).toEqual([]);
+    expect(await db.select().from(syncUsers).where(eq(syncUsers.userId, id))).toEqual([]);
+    expect((await laptop.pull()).status).toBe(401);
+  });
+
+  it("asks for a new sign-in when the session is older than a day", async () => {
+    const { origin, db } = await startServerWithDatabase();
+    const phone = new Browser(origin);
+    await phone.signIn("ada@example.com");
+    const id = (await phone.userId()) ?? "";
+    await db
+      .update(session)
+      .set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) })
+      .where(eq(session.userId, id));
+
+    const refused = await phone.post("/api/auth/delete-user");
+
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "SESSION_EXPIRED" });
+    expect(await db.select().from(user).where(eq(user.id, id))).toHaveLength(1);
   });
 });
 

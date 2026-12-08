@@ -58,13 +58,28 @@ export interface Undone {
 /** The inverse gets a new ID and time when the user undoes the change. */
 type HistoryEntry = Undone;
 
-/** The title of the list that the app creates on a new device. */
+/** The changes that give a new device its first content. */
+export type FirstStart = (state: State, context: CommandContext) => readonly Mutation[];
+
+/** The title of the empty list that a new device gets by default. */
 export const firstListTitle = "Tasks";
+
+/** One empty list. The app gives a new device the tutorial in its place. */
+export const emptyFirstList: FirstStart = (state, context) => [
+  createList(state, context, 0, firstListTitle),
+];
+
+/** True when the changes are only the empty first list, so the user never used it. */
+export function isUntouchedEmptyFirstList(mutations: readonly Mutation[]): boolean {
+  const [only, ...rest] = mutations;
+  return rest.length === 0 && only?.type === "createList" && only.title === firstListTitle;
+}
 
 /** Loads the data on this device and returns a store that is ready to render. */
 export async function openAppStore(
   local: LocalStore,
   context: CommandContext = browserCommandContext,
+  firstStart: FirstStart = emptyFirstList,
 ): Promise<AppStore> {
   let snapshot: AppSnapshot = { state: await local.load(), saveFailed: false };
   const listeners = new Set<() => void>();
@@ -169,9 +184,9 @@ export async function openAppStore(
   };
 
   // Only on the first start. A user who deletes all lists keeps no lists.
-  // The first list is not a change of the user, so there is no undo for it.
+  // The first content is not a change of the user, so there is no undo for it.
   if (snapshot.state.lists.size === 0) {
-    apply(createList(snapshot.state, context, 0, firstListTitle));
+    for (const mutation of firstStart(snapshot.state, context)) apply(mutation);
   }
   return store;
 }

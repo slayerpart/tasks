@@ -1,4 +1,5 @@
 import type { AppStore } from "../app/store.ts";
+import type { Mutation } from "../model/mutations.ts";
 import { visibleLists } from "../model/selectors.ts";
 import type { StoredSync, SyncAccount } from "../storage/local-store.ts";
 import type { ServerResult, SessionUser, SyncTransport } from "./http.ts";
@@ -57,8 +58,11 @@ export interface SyncEngine {
 export interface SyncEngineOptions {
   readonly store: AppStore;
   readonly transport: SyncTransport;
-  /** The title of the list that the app creates on a new device. */
-  readonly firstListTitle: string;
+  /**
+   * True when the changes are only the first content that the app made on a new device, so the
+   * user never used it. An account that has lists already does not get it.
+   */
+  readonly isUntouchedFirstStart: (mutations: readonly Mutation[]) => boolean;
   readonly clock?: Clock;
 }
 
@@ -90,17 +94,6 @@ export function pushChunks(outbox: readonly OutboxEntry[]): OutboxEntry[][] {
   return chunks;
 }
 
-/**
- * True when the outbox holds only the list that the app made on its own on this device, with
- * no change after it.
- */
-function onlyFirstList(sync: StoredSync, title: string): OutboxEntry | null {
-  const [entry, ...rest] = sync.outbox;
-  if (entry === undefined || rest.length > 0) return null;
-  const { mutation } = entry;
-  return mutation.type === "createList" && mutation.title === title ? entry : null;
-}
-
 /** A failure that ends a sync. */
 type Stop = Exclude<ServerResult<unknown>, { kind: "ok" }>;
 
@@ -116,7 +109,7 @@ function value<T>(result: ServerResult<T>): T {
 }
 
 export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
-  const { store, transport, firstListTitle, clock = browserClock } = options;
+  const { store, transport, isUntouchedFirstStart, clock = browserClock } = options;
   let status: SyncStatus = { kind: "syncing", pending: 0 };
   let user: SessionUser | null | undefined;
   let account: SyncAccount | null | undefined;
@@ -189,9 +182,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       await pull(sessionUser);
       await store.exclusive(async (local, reload) => {
         const sync = await local.loadSync();
-        const first = onlyFirstList(sync, firstListTitle);
-        if (first !== null && visibleLists(sync.base).length > 0) {
-          await local.dropPending([first.seq]);
+        const untouched = isUntouchedFirstStart(sync.outbox.map((entry) => entry.mutation));
+        if (untouched && visibleLists(sync.base).length > 0) {
+          await local.dropPending(sync.outbox.map((entry) => entry.seq));
           await reload();
         }
       });

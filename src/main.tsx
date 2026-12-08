@@ -2,9 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { forgetRoute, startRouting } from "./app/router.ts";
-import { firstListTitle, openAppStore } from "./app/store.ts";
+import { openAppStore } from "./app/store.ts";
+import { browserCommandContext } from "./model/commands.ts";
+import { isUntouchedTutorial, tutorialMutations } from "./model/tutorial.ts";
 import { StoreProvider } from "./app/store-context.tsx";
-import { FeedbackProvider } from "./feedback/feedback-context.tsx";
+import { FeedbackProvider, FeedbackSettingsProvider } from "./feedback/feedback-context.tsx";
+import { createFeedbackSettingsStore, gatedFeedback } from "./feedback/feedback-settings.ts";
 import type { Feedback } from "./feedback/feedback.ts";
 import { createBrowserHaptics } from "./feedback/haptics.ts";
 import { createWebAudioSounds } from "./feedback/sounds.ts";
@@ -16,6 +19,7 @@ import { createSyncEngine } from "./sync/sync-engine.ts";
 import { createAppearanceStore, themeOrDefault } from "./theme/appearance.ts";
 import { AppearanceProvider } from "./theme/appearance-context.tsx";
 import { guardAgainstTextSelection } from "./ui/selection-guard.ts";
+import { currentInputMode } from "./ui/use-input-mode.ts";
 import { registerSW } from "virtual:pwa-register";
 import "./styles/global.css";
 
@@ -36,7 +40,12 @@ async function main(): Promise<void> {
   registerSW({ immediate: true });
   startRouting();
 
-  const store = await openAppStore(await openLocalStore(databaseName));
+  // A new device starts with the tutorial, in the words of its input.
+  const store = await openAppStore(
+    await openLocalStore(databaseName),
+    browserCommandContext,
+    (state, context) => tutorialMutations(state, context, currentInputMode()),
+  );
   // The theme of the account wins over the copy of the last start, also after a sync.
   const showTheme = () => {
     const theme = themeOrDefault(store.getSnapshot().state.settings.theme);
@@ -47,7 +56,7 @@ async function main(): Promise<void> {
   const engine = createSyncEngine({
     store,
     transport: createHttpTransport(),
-    firstListTitle,
+    isUntouchedFirstStart: isUntouchedTutorial,
   });
   engine.start();
   // Another tab deleted the data. This tab must not show it, or write to the new device data.
@@ -68,17 +77,20 @@ async function main(): Promise<void> {
       window.location.assign(url);
     },
   });
-  const feedback = {
-    sounds: createWebAudioSounds(),
-    haptics: createBrowserHaptics(),
-  } as const satisfies Feedback;
+  const feedbackSettings = createFeedbackSettingsStore(window);
+  const feedback = gatedFeedback(
+    { sounds: createWebAudioSounds(), haptics: createBrowserHaptics() } satisfies Feedback,
+    feedbackSettings.get,
+  );
   createRoot(container).render(
     <StrictMode>
       <StoreProvider store={store}>
         <FeedbackProvider feedback={feedback}>
           <SyncProvider engine={engine} account={account}>
             <AppearanceProvider store={appearance}>
-              <App />
+              <FeedbackSettingsProvider store={feedbackSettings}>
+                <App />
+              </FeedbackSettingsProvider>
             </AppearanceProvider>
           </SyncProvider>
         </FeedbackProvider>

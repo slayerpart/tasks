@@ -115,14 +115,17 @@ export function SyncStatusBar({ onSignIn, onSettingsScreen }: SyncStatusBarProps
       {view !== null && (
         <div ref={barRef} className={styles["bar"]} data-attention={view.attention || undefined}>
           <p id={textId} className={styles["text"]}>
-            {/* A new text fades in over the old one, so the bar does not flicker. */}
-            <AnimatePresence initial={false}>
+            {/*
+              The old text fades out, then the new one fades in, so the bar does not jump and two
+              texts never lie on each other.
+            */}
+            <AnimatePresence initial={false} mode="wait">
               <motion.span
                 key={view.text}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
+                transition={{ duration: 0.1, ease: "easeOut" }}
               >
                 {view.text}
               </motion.span>

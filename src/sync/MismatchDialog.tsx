@@ -1,10 +1,9 @@
 import { useId, useState } from "react";
 import { useAppSnapshot } from "../app/store-context.tsx";
-import { exportData } from "../model/export.ts";
 import type { SyncAccount } from "../storage/local-store.ts";
 import buttons from "../ui/buttons.module.css";
 import { Dialog } from "../ui/Dialog.tsx";
-import { downloadJson } from "../ui/download.ts";
+import { downloadCopy } from "../ui/download.ts";
 import { failureText } from "./account.ts";
 import type { SessionUser } from "./http.ts";
 import styles from "./MismatchDialog.module.css";
@@ -74,13 +73,14 @@ export function MismatchDialog({
     }
   }
 
-  function download(): void {
-    const date = new Date();
-    downloadJson(exportData(state, date), `tasks-${date.toISOString().slice(0, 10)}.json`);
-  }
-
   const downloadButton = (
-    <button type="button" className={buttons["button"]} onClick={download}>
+    <button
+      type="button"
+      className={buttons["button"]}
+      onClick={() => {
+        downloadCopy(state);
+      }}
+    >
       Download a copy
     </button>
   );

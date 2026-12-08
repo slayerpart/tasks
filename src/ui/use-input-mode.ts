@@ -17,9 +17,12 @@ function subscribe(onChange: () => void): () => void {
 /** How the user most likely works: touch gestures, or a mouse and a keyboard. */
 export type InputMode = "touch" | "pointer";
 
-function getSnapshot(): InputMode {
+/** The most likely input of the device now, outside of React. */
+export function currentInputMode(): InputMode {
   return query()?.matches === true ? "touch" : "pointer";
 }
+
+const getSnapshot = currentInputMode;
 
 /** The most likely input of the device. It changes, for example, when a tablet gets a mouse. */
 export function useInputMode(): InputMode {

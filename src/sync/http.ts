@@ -108,6 +108,11 @@ export interface AccountTransport {
   signOut(): Promise<ServerResult<null>>;
   /** Ends all sessions of the user, on all devices. */
   signOutEverywhere(): Promise<ServerResult<null>>;
+  /**
+   * Deletes the user with all data on the server. A session that is older than a day must
+   * sign in again first, so a stolen old session cannot delete the account.
+   */
+  deleteAccount(): Promise<ServerResult<null> | { readonly kind: "signInAgain" }>;
 }
 
 function postJson(fetcher: Fetch, path: string, body: unknown) {
@@ -148,6 +153,20 @@ export function createAccountTransport(fetcher: Fetch = (input, init) => fetch(i
     },
     async signOutEverywhere() {
       const result = await read(await postJson(fetcher, "/api/auth/revoke-sessions", {}));
+      return result.kind === "ok" ? { kind: "ok", value: null } : result;
+    },
+    async deleteAccount() {
+      const response = await postJson(fetcher, "/api/auth/delete-user", {});
+      if (response?.status === 400) {
+        const body: unknown = await response
+          .clone()
+          .json()
+          .catch(() => null);
+        if (typeof body === "object" && body !== null && "code" in body) {
+          if (body.code === "SESSION_EXPIRED") return { kind: "signInAgain" };
+        }
+      }
+      const result = await read(response);
       return result.kind === "ok" ? { kind: "ok", value: null } : result;
     },
   } as const satisfies AccountTransport;

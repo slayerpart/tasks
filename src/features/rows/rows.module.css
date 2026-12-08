@@ -206,6 +206,11 @@
   z-index: 1;
 }
 
+/* A dropped row stays above the others while it glides into its slot. */
+.row[data-settling] {
+  z-index: 2;
+}
+
 /* A row that the user drags lifts above the others. */
 .row[data-dragging] {
   z-index: 2;

@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
 import { openAppStore } from "./app/store.ts";
 import { StoreProvider } from "./app/store-context.tsx";
-import { FeedbackProvider } from "./feedback/feedback-context.tsx";
+import { FeedbackProvider, FeedbackSettingsProvider } from "./feedback/feedback-context.tsx";
+import { createFeedbackSettingsStore } from "./feedback/feedback-settings.ts";
 import * as commands from "./model/commands.ts";
 import { visibleLists } from "./model/selectors.ts";
 import { createAppearanceStore } from "./theme/appearance.ts";
@@ -29,7 +30,9 @@ async function renderLists() {
       <FeedbackProvider feedback={feedback}>
         <SyncProvider engine={sync.engine} account={sync.account}>
           <AppearanceProvider store={createAppearanceStore(window, document.createElement("div"))}>
-            <App />
+            <FeedbackSettingsProvider store={createFeedbackSettingsStore(window)}>
+              <App />
+            </FeedbackSettingsProvider>
           </AppearanceProvider>
         </SyncProvider>
       </FeedbackProvider>

@@ -17,6 +17,11 @@ export interface ReorderDrag<Id extends string> {
 
 interface Reorder<Id extends string> {
   readonly drag: ReorderDrag<Id> | null;
+  /**
+   * The row that glides from the place of the release into its slot. It still follows
+   * `dragY`, which springs to 0.
+   */
+  readonly settling: Id | null;
   /** The offset of the dragged row from its current slot. */
   readonly dragY: MotionValue<number>;
   readonly start: (id: Id, from: number, pointer: PointerStart) => void;
@@ -37,6 +42,7 @@ export function useReorder<Id extends string>(
   onDrop: (id: Id, to: number) => void,
 ): Reorder<Id> {
   const [drag, setDrag] = useState<ReorderDrag<Id> | null>(null);
+  const [settling, setSettling] = useState<Id | null>(null);
   const dragY = useMotionValue(0);
   const reducedMotion = useReducedMotion();
   const { sounds, haptics } = useFeedback();
@@ -96,14 +102,25 @@ export function useReorder<Id extends string>(
       if (event.pointerId !== pointer.pointerId) return;
       finish();
       clickGuard.arm();
+      // The row lands in its slot, and its offset from the slot springs to 0 from where the
+      // pointer let it go. The preview of the drag was already the new order.
       flushSync(() => {
         if (to !== from) onDrop(id, to);
         setDrag(null);
+        setSettling(reducedMotion === true ? null : id);
       });
       sounds.play("drop");
       haptics.tap();
-      if (reducedMotion === true) dragY.jump(0);
-      else void animate(dragY, 0, rowSpring);
+      if (reducedMotion === true) {
+        dragY.jump(0);
+      } else {
+        // `dragY` jumps by a row each time the row passes a slot. Motion would read the jumps as
+        // speed, and the spring would first throw the row the wrong way. So it starts at rest.
+        dragY.jump(dragY.get());
+        void animate(dragY, 0, rowSpring).then(() => {
+          setSettling((current) => (current === id ? null : current));
+        });
+      }
     };
     // The page must not scroll under the finger, and a long press must not open a menu.
     const preventDefault = (event: Event) => {
@@ -132,6 +149,8 @@ export function useReorder<Id extends string>(
     dragY.stop();
     dragY.jump(0);
     flushSync(() => {
+      // A row that still glides lands in its slot at once.
+      setSettling(null);
       setDrag({ id, from, to });
     });
     sounds.play("pickUp");
@@ -140,6 +159,7 @@ export function useReorder<Id extends string>(
 
   return {
     drag,
+    settling,
     dragY,
     start,
     onClickCapture: clickGuard.onClickCapture,

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startWithEmptyList } from "./app.ts";
 
 const listsHeading = { level: 1, name: "Lists" } as const;
 
@@ -17,8 +18,7 @@ function link(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  await startWithEmptyList(page);
 });
 
 test("assistive technology sees only the new screen while the old one leaves", async ({ page }) => {

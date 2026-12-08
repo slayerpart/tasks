@@ -44,6 +44,59 @@ test.describe("on touch", () => {
     await expect.poll(() => titles(page)).toEqual(["Bread", "Eggs", "Milk", "Tea"]);
   });
 
+  test("a dropped task glides into its slot and ends there", async ({ page }) => {
+    const rowHeight = (await page.getByRole("listitem").first().boundingBox())?.height ?? 0;
+    const row = (name: string) =>
+      page.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name }) });
+
+    // The page records the place of Milk in each frame: while it is dragged, and as it glides.
+    await page.evaluate(() => {
+      const tops: { top: number; phase: string }[] = [];
+      Object.assign(window, { milkTops: tops });
+      const record = () => {
+        const milk = [...document.querySelectorAll("li")].find(
+          (item) => item.querySelector("input")?.getAttribute("aria-label") === "Milk",
+        );
+        if (milk !== undefined) {
+          const phase =
+            milk.dataset["dragging"] !== undefined
+              ? "drag"
+              : milk.dataset["settling"] !== undefined
+                ? "settle"
+                : "rest";
+          tops.push({ top: milk.getBoundingClientRect().top, phase });
+        }
+        if (tops.length < 400) requestAnimationFrame(record);
+      };
+      requestAnimationFrame(record);
+    });
+
+    // Not on a row border, so the release is between two slots.
+    await longPressDrag(title(page, "Milk"), rowHeight * 1.6);
+
+    await expect.poll(() => titles(page)).toEqual(["Bread", "Eggs", "Milk", "Tea"]);
+    // The slot of Milk is right below Eggs.
+    await expect
+      .poll(async () => {
+        const [eggs, milk] = await Promise.all([
+          row("Eggs").boundingBox(),
+          row("Milk").boundingBox(),
+        ]);
+        return Math.round((milk?.y ?? 0) - ((eggs?.y ?? 0) + (eggs?.height ?? 0)));
+      })
+      .toBe(0);
+    await expect(row("Milk")).toHaveCSS("translate", /^(none|0px)$/);
+    // It glides down from where the finger let it go, and never first the wrong way.
+    const tops = await page.evaluate(
+      () => (window as unknown as { milkTops: { top: number; phase: string }[] }).milkTops,
+    );
+    const release = tops.findLastIndex((frame) => frame.phase === "drag");
+    const releasedTop = tops[release]?.top ?? Number.NaN;
+    const after = tops.slice(release + 1);
+    expect(after.some((frame) => frame.phase === "settle")).toBe(true);
+    for (const frame of after) expect(frame.top).toBeGreaterThanOrEqual(releasedTop - 1);
+  });
+
   test("a long press without a move changes nothing and opens no editor", async ({ page }) => {
     await longPressDrag(title(page, "Bread"), 0);
 

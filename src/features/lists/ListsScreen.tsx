@@ -458,6 +458,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
       pinchSide={pinch?.kind !== "insert" ? null : index < pinch.index ? "above" : "below"}
       pulse={pulse.keyFor(item.list.id)}
       dragging={reorder.drag?.id === item.list.id}
+      settling={reorder.settling === item.list.id}
       dragY={reorder.dragY}
       onReorderStart={(pointer) => {
         reorder.start(item.list.id, index, pointer);

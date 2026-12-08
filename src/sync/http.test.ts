@@ -132,4 +132,15 @@ describe("createAccountTransport", () => {
       "/api/auth/revoke-sessions",
     ]);
   });
+
+  it("deletes the account, or asks to sign in again when the session is too old", async () => {
+    const deleted = account(() => Response.json({ success: true }));
+    const tooOld = account(() =>
+      Response.json({ code: "SESSION_EXPIRED", message: "Session expired." }, { status: 400 }),
+    );
+
+    expect(await deleted.transport.deleteAccount()).toEqual({ kind: "ok", value: null });
+    expect(deleted.requests.map((request) => request.url)).toEqual(["/api/auth/delete-user"]);
+    expect(await tooOld.transport.deleteAccount()).toEqual({ kind: "signInAgain" });
+  });
 });

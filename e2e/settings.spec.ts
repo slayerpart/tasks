@@ -33,13 +33,15 @@ test.describe("on touch", () => {
   });
 
   test("a pull far down on the lists shows a second stage", async ({ page }) => {
-    await pull(page.getByRole("link", { name: "Tasks", exact: true }), 260, { release: false });
+    await pull(page.getByRole("link", { name: "Getting started", exact: true }), 260, {
+      release: false,
+    });
 
     await expect(page.getByText("Release for settings")).toBeVisible();
   });
 
   test("a release in the second stage goes up to the settings", async ({ page }) => {
-    await pull(page.getByRole("link", { name: "Tasks", exact: true }), 260);
+    await pull(page.getByRole("link", { name: "Getting started", exact: true }), 260);
 
     await expect(page.getByRole("heading", settingsHeading)).toBeVisible();
   });

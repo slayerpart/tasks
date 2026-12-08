@@ -1,0 +1,54 @@
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-inline-size: 24rem;
+  min-block-size: 2.75rem;
+  font-size: 1.0625rem;
+  cursor: pointer;
+}
+
+/* A switch: a native check box, so keyboards and screen readers work as usual. */
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 3rem;
+  block-size: 1.75rem;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--color-completed-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-text) 35%, transparent);
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.1875rem;
+  inset-inline-start: 0.1875rem;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 50%;
+  background: var(--color-text);
+  transition: translate 150ms ease-out;
+}
+
+.switch:checked {
+  background: var(--color-focus, Highlight);
+  box-shadow: none;
+}
+
+.switch:checked::before {
+  background: var(--color-surface);
+  translate: 1.25rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::before {
+    transition: none;
+  }
+}

@@ -14,6 +14,8 @@ export interface FakeSyncState {
   failure: AccountFailure | null;
   /** True when the device cannot delete its data. */
   deleteFails: boolean;
+  /** True when the session is too old to delete the account. */
+  sessionTooOld: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function createFakeSync(initial: Partial<FakeSyncState> = {}) {
     pending: 0,
     failure: null,
     deleteFails: false,
+    sessionTooOld: false,
     ...initial,
   };
   const listeners = new Set<() => void>();
@@ -73,6 +76,11 @@ export function createFakeSync(initial: Partial<FakeSyncState> = {}) {
       return state.deleteFails
         ? Promise.reject(new Error("The test made the delete fail."))
         : Promise.resolve();
+    },
+    deleteAccount: () => {
+      calls.push("deleteAccount");
+      if (state.sessionTooOld) return Promise.resolve({ kind: "signInAgain" });
+      return Promise.resolve(state.failure);
     },
   };
 

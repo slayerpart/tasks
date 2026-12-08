@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App.tsx";
 import { openAppStore } from "../../app/store.ts";
 import { StoreProvider } from "../../app/store-context.tsx";
-import { FeedbackProvider } from "../../feedback/feedback-context.tsx";
+import { FeedbackProvider, FeedbackSettingsProvider } from "../../feedback/feedback-context.tsx";
+import { createFeedbackSettingsStore } from "../../feedback/feedback-settings.ts";
 import { createAppearanceStore } from "../../theme/appearance.ts";
 import { AppearanceProvider } from "../../theme/appearance-context.tsx";
 import { SyncProvider } from "../../sync/sync-context.tsx";
@@ -25,7 +26,9 @@ async function renderAt(path: string, sync: Partial<FakeSyncState> = {}) {
       <FeedbackProvider feedback={createRecordingFeedback().feedback}>
         <SyncProvider engine={fake.engine} account={fake.account}>
           <AppearanceProvider store={createAppearanceStore(window, document.createElement("div"))}>
-            <App />
+            <FeedbackSettingsProvider store={createFeedbackSettingsStore(window)}>
+              <App />
+            </FeedbackSettingsProvider>
           </AppearanceProvider>
         </SyncProvider>
       </FeedbackProvider>
@@ -57,6 +60,61 @@ describe("appearance", () => {
     expect(checked("Tokyo Night")).toBe(true);
     expect(checked("Heat")).toBe(false);
     expect(checked("Dark")).toBe(true);
+  });
+});
+
+describe("feedback", () => {
+  it("turns sounds off and on for this device", async () => {
+    localStorage.clear();
+    const { user } = await renderAt("/settings");
+    const sounds = screen.getByRole<HTMLInputElement>("switch", { name: "Sounds" });
+    expect(sounds.checked).toBe(true);
+
+    await user.click(sounds);
+
+    expect(sounds.checked).toBe(false);
+    expect(JSON.parse(localStorage.getItem("tasks-feedback") ?? "null")).toMatchObject({
+      sounds: false,
+    });
+    localStorage.clear();
+  });
+});
+
+describe("delete account", () => {
+  const signedIn = { user: ada, deviceAccount: { id: ada.id, email: ada.email } } as const;
+
+  it("deletes the account only after the user typed the word", async () => {
+    const { user, fake } = await renderAt("/settings", signedIn);
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Delete your account?" });
+    const confirm = within(dialog).getByRole("button", { name: "Delete account" });
+
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    await user.click(confirm);
+    expect(fake.calls).not.toContain("deleteAccount");
+
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Type “delete” to confirm" }),
+      "delete",
+    );
+    expect(confirm.getAttribute("aria-disabled")).toBe("false");
+    await user.click(confirm);
+
+    expect(fake.calls).toContain("deleteAccount");
+  });
+
+  it("asks for a new sign-in when the session is too old", async () => {
+    const { user, fake } = await renderAt("/settings", { ...signedIn, sessionTooOld: true });
+    await user.click(screen.getByRole("button", { name: "Delete account" }));
+    await user.type(screen.getByRole("textbox", { name: "Type “delete” to confirm" }), "delete");
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete account" }),
+    );
+
+    const dialog = await screen.findByRole("alertdialog", { name: "Sign in again first" });
+    await user.click(within(dialog).getByRole("button", { name: "Continue with Google" }));
+
+    expect(fake.calls).toContain("signIn google /settings");
   });
 });
 
@@ -210,22 +268,27 @@ describe("sync status bar", () => {
       fake.set({ status: { kind: "syncing", pending: 2 } });
     });
 
-    expect(screen.getByText("Syncing 2 changes")).toBeDefined();
+    // The old text fades out first.
+    expect(await screen.findByText("Syncing 2 changes")).toBeDefined();
   });
 
   it("tells about a lost connection only after it lasts", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    // Testing Library waits with setTimeout. The fake clock must also follow real time.
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "Date"],
+      shouldAdvanceTime: true,
+    });
     const { fake } = await renderAt("/", { user: ada, deviceAccount: ada });
 
     act(() => {
       fake.set({ status: { kind: "offline", pending: 1, since: Date.now() } });
     });
-    expect(screen.getByText("Syncing 1 change")).toBeDefined();
+    expect(await screen.findByText("Syncing 1 change")).toBeDefined();
     act(() => {
       vi.advanceTimersByTime(2500);
     });
 
-    expect(screen.getByText("Offline. 1 change wait.")).toBeDefined();
+    expect(await screen.findByText("Offline. 1 change wait.")).toBeDefined();
   });
 
   it("opens the settings to sign in again", async () => {

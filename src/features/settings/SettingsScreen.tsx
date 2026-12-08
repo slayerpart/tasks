@@ -14,16 +14,13 @@ import {
 import buttons from "../../ui/buttons.module.css";
 import { Dialog } from "../../ui/Dialog.tsx";
 import { AppearanceSection } from "./AppearanceSection.tsx";
+import { DataSection } from "./DataSection.tsx";
+import { DeleteAccount } from "./DeleteAccount.tsx";
+import { FeedbackSection } from "./FeedbackSection.tsx";
+import { providerNames } from "./providers.ts";
 import { takeStartFocus } from "../../ui/start-focus.ts";
 import rows from "../rows/rows.module.css";
 import styles from "./SettingsScreen.module.css";
-
-const providerNames: Readonly<Record<string, string>> = {
-  google: "Google",
-  github: "GitHub",
-  mock: "Mock",
-  "mock-b": "Mock B",
-};
 
 /** The path that the provider sends the browser back to. */
 const returnPath = routePath({ screen: "settings" });
@@ -88,6 +85,8 @@ export function SettingsScreen() {
       </header>
       <AccountSection />
       <AppearanceSection />
+      <FeedbackSection />
+      <DataSection />
     </section>
   );
 }
@@ -324,6 +323,7 @@ function AccountSection() {
               </button>
             </div>
           )}
+          {status.kind !== "accountMismatch" && <DeleteAccount email={user.email} />}
         </>
       )}
       <p className={buttons["error"]} role="alert">

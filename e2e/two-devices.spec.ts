@@ -119,8 +119,8 @@ test("the changes of one device show on the other device of the account", async 
   await signInFromLists(other, email);
   await synced(other);
 
-  // The empty first list of the second device goes, because the account has lists.
-  await expect.poll(() => readLists(other)).toEqual(["Groceries", "Tasks"]);
+  // The untouched tutorial of the second device goes, because the account has lists.
+  await expect.poll(() => readLists(other)).toEqual(["Groceries", "Getting started"]);
 
   await listLink(page, "Groceries").click();
   await page.getByRole("button", { name: "Edit Milk" }).click();
@@ -213,6 +213,40 @@ test("the theme syncs to the other device, but light or dark stays on each devic
   await expect(other.getByRole("radio", { name: "System" })).toBeChecked();
 });
 
+test("deleting the account removes it with its lists on all devices", async ({
+  page,
+  other,
+}, testInfo) => {
+  const email = uniqueEmail("ada", testInfo.project.name);
+  await openLists(page);
+  await addList(page, "Groceries");
+  await signInFromLists(page, email);
+  await synced(page);
+  await openLists(other);
+  await signInFromLists(other, email);
+  await synced(other);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete your account?" });
+  await dialog.getByRole("textbox", { name: "Type “delete” to confirm" }).fill("delete");
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+
+  // This device starts again as a new device, with no account.
+  await expect(page.getByRole("button", { name: "Continue with Mock", exact: true })).toBeVisible();
+  await openLists(page);
+  await expect.poll(() => readLists(page)).not.toContain("Groceries");
+  // The other device has no session any more.
+  await other.reload();
+  await expect(
+    other.getByRole("status").filter({ hasText: "Signed out. Sign in to sync." }),
+  ).toBeAttached();
+  // A new sign-in with the same email is a new, empty account.
+  await signInFromLists(page, email);
+  await synced(page);
+  await expect.poll(() => readLists(page)).not.toContain("Groceries");
+});
+
 test("changes that two devices make offline meet when they are online again", async ({
   page,
   other,
@@ -241,7 +275,7 @@ test("changes that two devices make offline meet when they are online again", as
 
   await expect
     .poll(async () => (await readLists(page)).toSorted())
-    .toEqual(["From the laptop", "From the phone", "Tasks"]);
+    .toEqual(["From the laptop", "From the phone", "Getting started"]);
   const lists = await readLists(page);
   await expect.poll(() => readLists(other)).toEqual(lists);
 });
@@ -276,13 +310,13 @@ test("a sign-out on all devices ends the session of the other device, and keeps 
   await signIn(other, email);
   await other.getByRole("link", { name: "Lists" }).click();
   await synced(other);
-  await expect.poll(() => readLists(other)).toEqual(["While signed out", "Tasks"]);
+  await expect.poll(() => readLists(other)).toEqual(["While signed out", "Getting started"]);
 
   // The first device has no data now. It gets all the lists from the server.
   await signIn(page, email);
   await page.getByRole("link", { name: "Lists" }).click();
   await synced(page);
-  await expect.poll(() => readLists(page)).toEqual(["While signed out", "Tasks"]);
+  await expect.poll(() => readLists(page)).toEqual(["While signed out", "Getting started"]);
 });
 
 test("a sign-out while offline keeps the session and the data", async ({ page }, testInfo) => {
@@ -302,7 +336,7 @@ test("a sign-out while offline keeps the session and the data", async ({ page },
   await page.context().setOffline(false);
   expect(await sessionEmail(page)).toBe(email);
   await page.getByRole("link", { name: "Lists" }).click();
-  await expect.poll(() => readLists(page)).toEqual(["Groceries", "Tasks"]);
+  await expect.poll(() => readLists(page)).toEqual(["Groceries", "Getting started"]);
 });
 
 test("a sign-out asks before it deletes changes that did not sync", async ({
@@ -333,11 +367,11 @@ test("a sign-out asks before it deletes changes that did not sync", async ({
   expect(await sessionEmail(page)).toBeNull();
   await page.getByRole("link", { name: "Lists" }).click();
   // The device starts again with only a new first list.
-  await expect.poll(() => readLists(page)).toEqual(["Tasks"]);
+  await expect.poll(() => readLists(page)).toEqual(["Getting started"]);
   await openLists(other);
   await signInFromLists(other, email);
   await synced(other);
-  await expect.poll(() => readLists(other)).toEqual(["Tasks"]);
+  await expect.poll(() => readLists(other)).toEqual(["Getting started"]);
 });
 
 test("two accounts on two devices see only their own lists", async ({ page, other }, testInfo) => {
@@ -355,6 +389,6 @@ test("two accounts on two devices see only their own lists", async ({ page, othe
   await reopen(page);
   await reopen(other);
 
-  await expect.poll(() => readLists(page)).toEqual(["Ada's list", "Tasks"]);
-  await expect.poll(() => readLists(other)).toEqual(["Grace's list", "Tasks"]);
+  await expect.poll(() => readLists(page)).toEqual(["Ada's list", "Getting started"]);
+  await expect.poll(() => readLists(other)).toEqual(["Grace's list", "Getting started"]);
 });

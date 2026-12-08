@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { transitionDone } from "./app.ts";
+import { startWithEmptyList, transitionDone } from "./app.ts";
 import { longPressDrag, pull, spreadApart, swipe } from "./gestures.ts";
 
 const listsHeading = { level: 1, name: "Lists" } as const;
@@ -54,8 +54,7 @@ function toast(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  await startWithEmptyList(page);
 });
 
 test.describe("on touch", () => {
