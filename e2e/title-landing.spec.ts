@@ -19,9 +19,12 @@ async function lastFrameAndTarget(page: Page, target: string) {
       const end = animation.effect?.getComputedTiming().endTime;
       animation.currentTime = Number(end) - 0.1;
     }
+    // Only the text counts. The row title has an element around its text with a wider box.
     const look = (element: HTMLElement) => {
+      const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+      if (text === null) throw new Error("The title has no text.");
       const range = document.createRange();
-      range.selectNodeContents(element);
+      range.selectNodeContents(text);
       const box = range.getBoundingClientRect();
       const style = getComputedStyle(element);
       return {

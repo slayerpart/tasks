@@ -352,15 +352,27 @@
   /* 20 px bold is large text in WCAG terms. The heat palette depends on it. */
   font-size: 1.25rem;
   font-weight: 700;
+  line-height: 1.25;
   letter-spacing: -0.01em;
   text-align: start;
+  /* A long word breaks, so a title never makes the row wider than the screen. */
+  overflow-wrap: anywhere;
 }
 
 .title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   cursor: text;
+}
+
+/*
+ * A long title wraps. After three lines it ends in an ellipsis. The edit field shows it all.
+ * WebKit does not clamp the lines of a button, so an element in the title clamps them.
+ */
+.titleLines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
 
 /* A list title is a link that opens the list. No check box comes before it. */
@@ -411,7 +423,11 @@ a.title {
 }
 
 .titleInput {
+  display: block;
   margin-inline: 0;
+  /* The field grows with its text, from a script. The user does not resize it. */
+  resize: none;
+  overflow: hidden;
   border-radius: 0.375rem;
   /* A dark fill. A light fill would lower the contrast of the white text. */
   background: oklch(0% 0 0 / 0.14);

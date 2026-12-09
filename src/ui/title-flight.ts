@@ -1,8 +1,31 @@
+/**
+ * The boxes of the text in an element, one for each line. Only the text counts: an element
+ * around the text, such as the one that limits a title to three lines, has a wider box.
+ */
+function textRects(element: HTMLElement): DOMRect[] {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const rects: DOMRect[] = [];
+  for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    rects.push(...range.getClientRects());
+  }
+  return rects;
+}
+
 /** The box of the text in an element, without its padding. */
 function textBox(element: HTMLElement): DOMRect {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  return range.getBoundingClientRect();
+  const rects = textRects(element);
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.right));
+  const bottom = Math.max(...rects.map((rect) => rect.bottom));
+  return rects.length === 0 ? new DOMRect() : new DOMRect(left, top, right - left, bottom - top);
+}
+
+/** True when the text of the element fits on one line. */
+export function isOneLine(element: HTMLElement): boolean {
+  return new Set(textRects(element).map((rect) => Math.round(rect.top))).size <= 1;
 }
 
 /** The font of a title. The copy of a title changes from the font of one title to the other. */

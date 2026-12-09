@@ -2,7 +2,7 @@ import { MotionGlobalConfig, usePresence, usePresenceData } from "motion/react";
 import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ListId } from "../model/types.ts";
 import { ScreenLeavingContext } from "./screen-leaving.ts";
-import { flyTitle } from "./title-flight.ts";
+import { flyTitle, isOneLine } from "./title-flight.ts";
 import styles from "./ScreenTransition.module.css";
 
 /**
@@ -59,7 +59,9 @@ function titleEnds(
   if (leaving === null) return null;
   const source = transition.kind === "open" ? rowTitle(leaving) : leaving.querySelector("h1");
   const target = transition.kind === "open" ? frame.querySelector("h1") : rowTitle(frame);
-  return source instanceof HTMLElement && target instanceof HTMLElement ? { source, target } : null;
+  if (!(source instanceof HTMLElement) || !(target instanceof HTMLElement)) return null;
+  // The copy of a title flies on one line. A title on more lines fades, as between two lists.
+  return isOneLine(source) && isOneLine(target) ? { source, target } : null;
 }
 
 /** Read at the start of each move, so a change of the setting counts at once. */

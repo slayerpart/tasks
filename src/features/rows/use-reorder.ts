@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "re
 import { flushSync } from "react-dom";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
 import { rowSpring } from "../../ui/motion.ts";
-import { autoScrollDistance, reorderTarget } from "./reorder.ts";
+import { autoScrollDistance, reorderSlot } from "./reorder.ts";
 import { useClickGuard } from "./use-click-guard.ts";
 import type { PointerStart } from "./use-long-press.ts";
 
@@ -58,8 +58,10 @@ export function useReorder<Id extends string>(
 
   function start(id: Id, from: number, pointer: PointerStart): void {
     stop.current?.();
-    const row = listRef.current?.querySelector<HTMLElement>(`[data-row-id="${id}"]`);
-    const rowHeight = row?.offsetHeight ?? 0;
+    // The heights before the drag. Rows with long titles are taller.
+    const heights = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-row-id]") ?? [])]
+      .slice(0, count)
+      .map((row) => row.offsetHeight);
     const startPageY = pointer.clientY + window.scrollY;
     let clientY = pointer.clientY;
     let to = from;
@@ -70,8 +72,8 @@ export function useReorder<Id extends string>(
 
     function update(): void {
       const offset = clientY + window.scrollY - startPageY;
-      const next = reorderTarget(from, offset, rowHeight, count);
-      dragY.set(offset - (next - from) * rowHeight);
+      const { to: next, shift } = reorderSlot(heights, from, offset);
+      dragY.set(offset - shift);
       if (next !== to) {
         to = next;
         flushSync(() => {

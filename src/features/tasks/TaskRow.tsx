@@ -158,7 +158,9 @@ export function TaskRow({
             data-control="title"
             aria-label={`Edit ${task.title}`}
           >
-            <span className={styles["titleText"]}>{task.title}</span>
+            <span className={styles["titleLines"]}>
+              <span className={styles["titleText"]}>{task.title}</span>
+            </span>
           </button>
         )}
         <Menu

@@ -16,16 +16,29 @@ export const reorderConfig = {
   maxScrollStepMs: 250,
 } as const satisfies Record<string, number>;
 
-/** The index that a row dragged by `offset` px from `from` moves to, among `count` rows. */
-export function reorderTarget(
-  from: number,
-  offset: number,
-  rowHeight: number,
-  count: number,
-): number {
-  if (rowHeight <= 0 || count === 0) return from;
-  const to = from + Math.round(offset / rowHeight);
-  return Math.min(Math.max(to, 0), count - 1);
+/** The slot of a dragged row: its index, and how far the slot is from the start slot, in px. */
+export interface ReorderSlot {
+  readonly to: number;
+  readonly shift: number;
+}
+
+/**
+ * The slot that a row dragged by `offset` px from index `from` moves to. `heights` are the
+ * heights of the rows that can move, in px, in their order before the drag. Rows can have
+ * different heights, for example with long titles. The row passes a neighbor when its edge
+ * passes the middle of the neighbor.
+ */
+export function reorderSlot(heights: readonly number[], from: number, offset: number): ReorderSlot {
+  let to = from;
+  let shift = 0;
+  const step = offset > 0 ? 1 : -1;
+  for (;;) {
+    const height = heights[to + step];
+    if (height === undefined || step * (offset - shift) <= height / 2) break;
+    to += step;
+    shift += step * height;
+  }
+  return { to, shift };
 }
 
 /**

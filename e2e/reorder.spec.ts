@@ -122,6 +122,34 @@ test.describe("on touch", () => {
   });
 });
 
+test("a task passes a taller task at its middle, and lands right below it", async ({ page }) => {
+  // Three lines, also on a wide screen.
+  const long =
+    "Renew the passport: bring two photos, the old passport, the birth certificate, the " +
+    "registration of the residence, and the fee of eighty euros in cash to the town hall";
+  await addTasks(page, ["Milk", long, "Eggs"]);
+  const row = (name: string) =>
+    page.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name }) });
+  const tall = (await row(long).boundingBox())?.height ?? 0;
+  const short = (await row("Milk").boundingBox())?.height ?? 0;
+  expect(tall).toBeGreaterThan(short * 1.4);
+
+  // Past the middle of a short row, but not of the tall one: Milk stays.
+  await longPressDrag(title(page, "Milk"), short * 0.7);
+  await expect(row("Milk")).toHaveCSS("translate", /^(none|0px)$/);
+  expect(await titles(page)).toEqual(["Milk", long, "Eggs"]);
+
+  await longPressDrag(title(page, "Milk"), tall * 0.5 + 12);
+
+  await expect.poll(() => titles(page)).toEqual([long, "Milk", "Eggs"]);
+  await expect
+    .poll(async () => {
+      const [above, milk] = await Promise.all([row(long).boundingBox(), row("Milk").boundingBox()]);
+      return Math.round((milk?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0)));
+    })
+    .toBe(0);
+});
+
 test("the page scrolls while a task is dragged near the bottom edge", async ({ page }) => {
   const names = Array.from({ length: 30 }, (_, index) => `Task ${String(index + 1)}`);
   await addTasks(page, names);

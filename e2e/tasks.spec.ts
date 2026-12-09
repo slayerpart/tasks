@@ -286,7 +286,7 @@ test("text in a text field can still be selected", async ({ page }) => {
 
   expect(
     await field.evaluate((input) =>
-      input instanceof HTMLInputElement ? [input.selectionStart, input.selectionEnd] : [],
+      input instanceof HTMLTextAreaElement ? [input.selectionStart, input.selectionEnd] : [],
     ),
   ).toEqual([0, 4]);
 });

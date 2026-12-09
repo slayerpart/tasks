@@ -154,7 +154,7 @@ export function ListRow({
               onOpen();
             }}
           >
-            {list.title}
+            <span className={styles["titleLines"]}>{list.title}</span>
           </a>
         )}
         <RollingCount listId={list.id} value={openCount} />

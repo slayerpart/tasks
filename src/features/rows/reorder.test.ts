@@ -4,20 +4,44 @@ import {
   autoScrollSpeed,
   previewMove,
   reorderConfig,
-  reorderTarget,
+  reorderSlot,
 } from "./reorder.ts";
 
-describe("reorderTarget", () => {
+describe("reorderSlot", () => {
+  const four = [64, 64, 64, 64];
+
   it("moves one slot per row height, rounded to the nearest slot", () => {
-    expect(reorderTarget(1, 0, 64, 4)).toBe(1);
-    expect(reorderTarget(1, 31, 64, 4)).toBe(1);
-    expect(reorderTarget(1, 33, 64, 4)).toBe(2);
-    expect(reorderTarget(1, -70, 64, 4)).toBe(0);
+    expect(reorderSlot(four, 1, 0)).toEqual({ to: 1, shift: 0 });
+    expect(reorderSlot(four, 1, 31)).toEqual({ to: 1, shift: 0 });
+    expect(reorderSlot(four, 1, 33)).toEqual({ to: 2, shift: 64 });
+    expect(reorderSlot(four, 1, -70)).toEqual({ to: 0, shift: -64 });
   });
 
-  it("stays among the open tasks", () => {
-    expect(reorderTarget(1, -500, 64, 4)).toBe(0);
-    expect(reorderTarget(1, 500, 64, 4)).toBe(3);
+  it("stays among the rows that can move", () => {
+    expect(reorderSlot(four, 1, -500)).toEqual({ to: 0, shift: -64 });
+    expect(reorderSlot(four, 1, 500)).toEqual({ to: 3, shift: 128 });
+  });
+
+  it("passes a tall row at the middle of that row", () => {
+    // The second row has a title of three lines.
+    const heights = [64, 112, 64];
+
+    expect(reorderSlot(heights, 0, 55).to).toBe(0);
+    expect(reorderSlot(heights, 0, 57)).toEqual({ to: 1, shift: 112 });
+    expect(reorderSlot(heights, 0, 112 + 33)).toEqual({ to: 2, shift: 176 });
+    expect(reorderSlot(heights, 2, -55).to).toBe(2);
+    expect(reorderSlot(heights, 2, -57)).toEqual({ to: 1, shift: -112 });
+    expect(reorderSlot(heights, 2, -(112 + 31)).to).toBe(1);
+    expect(reorderSlot(heights, 2, -(112 + 33))).toEqual({ to: 0, shift: -176 });
+  });
+
+  it("gives a slot whose distance is the height of the rows that the row passed", () => {
+    const heights = [64, 88, 112, 64];
+
+    const { to, shift } = reorderSlot(heights, 3, -1000);
+
+    expect(to).toBe(0);
+    expect(shift).toBe(-(64 + 88 + 112));
   });
 });
 
