@@ -173,3 +173,84 @@ test("the title of the list flies from its row to the screen title, and back", a
   await expect(flying).toHaveCount(0);
   await expect(link(page, "Work")).toHaveCSS("opacity", "1");
 });
+
+/**
+ * Where to tap a row that still comes in: the center of its control, once the row is visible
+ * enough to aim at. The row is still on its way.
+ */
+async function aimWhileComingIn(page: Page, name: string): Promise<{ x: number; y: number }> {
+  const point = await page.waitForFunction(
+    (label) => {
+      const controls = document.querySelectorAll<HTMLElement>(
+        "[data-phase='enter'] [data-row-id] :is(a, button)",
+      );
+      const control = [...controls].find(
+        (element) => element.getAttribute("aria-label") === label || element.textContent === label,
+      );
+      const row = control?.closest<HTMLElement>("[data-row-id]");
+      if (control === undefined || row === null || row === undefined) return null;
+      const style = getComputedStyle(row);
+      if (Number(style.opacity) < 0.5 || style.translate === "none") return null;
+      const box = control.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    },
+    name,
+    { polling: "raf" },
+  );
+  const value = await point.jsonValue();
+  if (value === null) throw new Error(`The row of ${name} did not come in.`);
+  return value;
+}
+
+/**
+ * Taps a moving row, and tells if the click went to the element that the press hit. The test
+ * reads the place a few frames before the press, so the press can hit a little off the aim.
+ * What counts for the user is that the click reaches what the finger pressed.
+ */
+async function tapWhileComingIn(page: Page, hasTouch: boolean, name: string): Promise<boolean> {
+  await page.evaluate(() => {
+    const body = document.body;
+    delete body.dataset["clickOnPressed"];
+    const press = (event: Event) => {
+      if (event.target instanceof HTMLElement) event.target.dataset["pressed"] = "";
+    };
+    const click = (event: Event) => {
+      const hit = event.target instanceof HTMLElement && event.target.hasAttribute("data-pressed");
+      body.dataset["clickOnPressed"] = String(hit);
+    };
+    window.addEventListener("pointerdown", press, { capture: true, once: true });
+    window.addEventListener("click", click, { capture: true, once: true });
+  });
+  const point = await aimWhileComingIn(page, name);
+  if (hasTouch) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y, { delay: 80 });
+  await expect(page.locator("body[data-click-on-pressed]")).toHaveCount(1);
+  return (await page.locator("body").getAttribute("data-click-on-pressed")) === "true";
+}
+
+test("a tap on a list that still comes in reaches that list", async ({ page, hasTouch }) => {
+  await addLists(page, ["Work", "Home", "Garden"]);
+  await link(page, "Garden").click();
+  await expect(page.locator("[data-phase]")).toHaveCount(0);
+
+  // The lists move far as they come in, more than the height of a row.
+  await page.getByRole("link", { name: "Lists" }).click({ noWaitAfter: true });
+
+  expect(await tapWhileComingIn(page, hasTouch, "Tasks")).toBe(true);
+});
+
+test("a tap on a task that still comes in reaches that task", async ({ page, hasTouch }) => {
+  await link(page, "Tasks").click();
+  await page.getByRole("button", { name: "Add task" }).click();
+  for (const title of ["Milk", "Bread", "Eggs", "Butter"]) {
+    await page.keyboard.type(title);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Lists" }).click();
+  await expect(page.locator("[data-phase]")).toHaveCount(0);
+
+  await link(page, "Tasks").click({ noWaitAfter: true });
+
+  expect(await tapWhileComingIn(page, hasTouch, "Edit Eggs")).toBe(true);
+});

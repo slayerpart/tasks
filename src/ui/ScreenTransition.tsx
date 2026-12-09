@@ -36,6 +36,9 @@ export const transitionTiming = {
 
 type Phase = "enter" | "leave";
 
+/** How long a paused screen waits after the release for a click, in ms. */
+const releaseMs = 150;
+
 /**
  * The title that flies, and the place where it lands. On open, the row title of the list
  * turns into the screen title. On the way up, the screen title turns back into the row title.
@@ -146,7 +149,8 @@ interface ScreenTransitionProps {
 
 /**
  * A screen that unfolds from the previous one, like Clear. Input never waits: the new screen
- * works at once, and the first key or touch on it finishes its animation. The old screen stays
+ * works at once. The first key finishes its animation. A press pauses it, so the rows stay under
+ * the finger, and the animation finishes after the release. The old screen stays
  * in place, inert, while its rows leave.
  */
 export function ScreenTransition({ screen, transition, scrollY, children }: ScreenTransitionProps) {
@@ -169,14 +173,38 @@ export function ScreenTransition({ screen, transition, scrollY, children }: Scre
     let timer = 0;
     let cancelled = false;
     let landTitle: (() => void) | null = null;
+    let releaseTimer = 0;
     const finish = () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.clearTimeout(releaseTimer);
       landTitle?.();
       // A screen that already leaves keeps its leave animation.
       if (frame.dataset["phase"] === "enter") delete frame.dataset["phase"];
-      window.removeEventListener("pointerdown", finish, true);
+      window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("keydown", finish, true);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("click", finish, true);
+    };
+    // A press must not move the rows: the browser sends a click only when the press and the
+    // release are on the same element. The rows stop where the user sees them.
+    const press = () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(releaseTimer);
+      for (const animation of frame.getAnimations({ subtree: true })) {
+        // Firefox pauses at the next frame. Setting the time pauses at once, at this place.
+        const time = animation.currentTime;
+        animation.pause();
+        animation.currentTime = time;
+      }
+    };
+    // The click comes after the release, on a phone sometimes a little later. It has its target
+    // before the listeners run, so a click finishes the animation. Without a click, for example
+    // after a swipe, the animation finishes a moment after the release.
+    const release = () => {
+      window.clearTimeout(releaseTimer);
+      releaseTimer = window.setTimeout(finish, releaseMs);
     };
     queueMicrotask(() => {
       if (cancelled) return;
@@ -192,8 +220,11 @@ export function ScreenTransition({ screen, transition, scrollY, children }: Scre
       const ends = prefersReducedMotion() ? null : titleEnds(frame, transition);
       if (ends !== null) landTitle = flyTitle(ends.source, ends.target, transitionTiming.titleMs);
       timer = window.setTimeout(finish, Math.max(duration, transitionTiming.titleMs));
-      window.addEventListener("pointerdown", finish, true);
+      window.addEventListener("pointerdown", press, true);
       window.addEventListener("keydown", finish, true);
+      window.addEventListener("pointerup", release, true);
+      window.addEventListener("pointercancel", release, true);
+      window.addEventListener("click", finish, true);
     });
     endEnter.current = finish;
     return finish;
