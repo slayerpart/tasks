@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { longPressDrag, pull, toggleTask } from "./gestures.ts";
+import { longPressDrag, pull, releasePointer, toggleTask } from "./gestures.ts";
 import { openFirstList } from "./app.ts";
 
 async function addTasks(page: Page, titles: readonly string[]): Promise<void> {
@@ -160,12 +160,18 @@ test("the page scrolls while a task is dragged near the bottom edge", async ({ p
   const viewport = page.viewportSize();
   if (box === null || viewport === null) throw new Error("The page has no layout.");
 
-  // The finger ends 10 px above the bottom edge and stays there for a while.
+  // The finger ends 10 px above the bottom edge and stays there. The page scrolls at a fixed
+  // speed, so a slow machine needs more time, but not more distance.
   await longPressDrag(title(page, "Task 1"), viewport.height - 10 - (box.y + box.height / 2), {
-    endHoldMs: 1500,
+    release: false,
   });
+  await expect
+    .poll(async () => (await titles(page)).indexOf("Task 1"), { timeout: 10_000 })
+    .toBeGreaterThan(20);
+  await releasePointer(page);
 
-  await expect.poll(async () => (await titles(page)).indexOf("Task 1")).toBeGreaterThan(20);
+  await expect(page.locator("[data-dragging]")).toHaveCount(0);
+  expect((await titles(page)).indexOf("Task 1")).toBeGreaterThan(20);
 });
 
 test("a pull still works on a list that can be reordered", async ({ page }) => {

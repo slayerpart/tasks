@@ -192,8 +192,10 @@ test("a rest of the mouse between two lists opens a gap, and a click adds a list
   const line = { x: row.x + row.width / 2, y: row.y + row.height };
 
   await page.mouse.move(line.x, line.y);
-  await page.waitForTimeout(400);
-  await page.mouse.click(line.x, line.y + 8);
+  // The gap opens after a short rest. A slow machine needs longer, so the test waits for it.
+  const gap = page.getByText("+ Add list", { exact: true });
+  await expect(gap).toBeVisible();
+  await gap.click();
   await expect(page.getByRole("textbox", { name: "New list" })).toBeFocused();
   await page.keyboard.type("Work");
   await page.keyboard.press("Enter");

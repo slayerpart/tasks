@@ -88,6 +88,8 @@ export default defineConfig(({ mode }) => {
             name: "server",
             environment: "node",
             include: ["server/**/*.test.ts"],
+            // Each test starts its own Postgres in memory. On CI, that takes more than 5 s.
+            testTimeout: 20_000,
           },
         },
         {

@@ -100,6 +100,24 @@ async function drag(
   );
 }
 
+/** Lifts the pointer of a drag that kept it down, with `release: false`. */
+export async function releasePointer(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.body.dispatchEvent(
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 7,
+        pointerType: "touch",
+        isPrimary: true,
+        button: 0,
+        buttons: 0,
+      }),
+    );
+  });
+}
+
 /** Completes or uncompletes a task the way the device does it: a click, or a swipe on touch. */
 export async function toggleTask(page: Page, hasTouch: boolean, title: string): Promise<void> {
   if (hasTouch) await swipe(page.getByRole("button", { name: `Edit ${title}` }), 160);

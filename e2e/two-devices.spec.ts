@@ -261,7 +261,11 @@ test("changes that two devices make offline meet when they are online again", as
   ] as const) {
     await device.context().setOffline(true);
     await addList(device, title);
-    await expect(device.getByText("Offline. 1 change wait.", { exact: true })).toBeVisible();
+    // The device tries to sync 1 s after the change and tells "Offline" 2.5 s after the first
+    // failure. A slow machine needs more than the default 5 s for that.
+    await expect(device.getByText("Offline. 1 change wait.", { exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
   }
   for (const device of [page, other]) {
     await device.context().setOffline(false);

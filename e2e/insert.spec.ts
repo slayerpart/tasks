@@ -42,8 +42,10 @@ test.describe("with a mouse", () => {
     const line = await lineBelow(page, "Milk");
 
     await page.mouse.move(line.x, line.y);
-    await page.waitForTimeout(400);
-    await page.mouse.click(line.x, line.y + 8);
+    // The gap opens after a short rest. A slow machine needs longer, so the test waits for it.
+    const gap = page.getByText("+ Add task", { exact: true });
+    await expect(gap).toBeVisible();
+    await gap.click();
     await expect(page.getByRole("textbox", { name: "New task" })).toBeFocused();
     await page.keyboard.type("Tea");
     await page.keyboard.press("Enter");
