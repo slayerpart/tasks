@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openFirstList, transitionDone } from "./app.ts";
+import { openFirstList, openLists, transitionDone } from "./app.ts";
 
 function switcher(page: Page) {
   return page.getByRole("dialog", { name: "Go to list" });
@@ -98,7 +98,7 @@ test("a press on a list shows it, and the old tasks make room for the new ones",
 test("a list created on the lists screen does not appear on the leaving screen", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openLists(page);
   await page.getByRole("button", { name: "Go to list" }).click();
   await search(page).fill("Trip");
   // Records every leaving screen that ever shows the new list.

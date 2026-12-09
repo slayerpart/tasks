@@ -7,7 +7,7 @@ import {
   type CommandContext,
 } from "../model/commands.ts";
 import type { Mutation } from "../model/mutations.ts";
-import type { MutationId, State } from "../model/types.ts";
+import type { ListId, MutationId, State } from "../model/types.ts";
 import { inverseOf } from "../model/undo.ts";
 import type { LocalStore } from "../storage/local-store.ts";
 
@@ -46,6 +46,8 @@ export interface AppStore {
   ) => Promise<T>;
   /** Takes no more changes, for example while the data of the device goes. */
   readonly freeze: () => void;
+  /** The first list that this start gave a new device, or null when the device had lists. */
+  readonly firstList: ListId | null;
 }
 
 export interface Undone {
@@ -138,7 +140,14 @@ export async function openAppStore(
     for (const listener of remoteListeners) listener(changes);
   }
 
+  // Only on the first start. A user who deletes all lists keeps no lists.
+  // The first content is not a change of the user, so there is no undo for it.
+  const firstContent = snapshot.state.lists.size === 0 ? firstStart(snapshot.state, context) : [];
+  for (const mutation of firstContent) apply(mutation);
+  const firstList = firstContent.find((mutation) => mutation.type === "createList");
+
   const store: AppStore = {
+    firstList: firstList?.listId ?? null,
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
       listeners.add(listener);
@@ -183,10 +192,5 @@ export async function openAppStore(
     },
   };
 
-  // Only on the first start. A user who deletes all lists keeps no lists.
-  // The first content is not a change of the user, so there is no undo for it.
-  if (snapshot.state.lists.size === 0) {
-    for (const mutation of firstStart(snapshot.state, context)) apply(mutation);
-  }
   return store;
 }

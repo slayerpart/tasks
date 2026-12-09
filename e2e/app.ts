@@ -34,13 +34,33 @@ async function savedChanges(page: Page): Promise<number> {
   }
 }
 
+/** Waits until the device has saved all changes so far, for example before a reload. */
+export async function changesSaved(page: Page): Promise<void> {
+  await savedChanges(page);
+}
+
+/**
+ * Opens the app on the lists screen. A new device starts in its tutorial, the level below, so
+ * the app then goes up.
+ */
+export async function openLists(page: Page): Promise<void> {
+  await page.goto("/");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  if ((await heading.textContent()) !== "Lists") {
+    await page.getByRole("link", { name: "Lists" }).click();
+  }
+  await expect(page.getByRole("heading", { level: 1, name: "Lists" })).toBeVisible();
+  await transitionDone(page);
+}
+
 /**
  * Opens the app on a new device, and turns its tutorial into one empty list "Tasks": the start
  * that most tests need. `tutorial.spec.ts` tests the tutorial itself. The reload at the end
  * clears the undo toast and the undo history of these steps.
  */
 export async function startWithEmptyList(page: Page): Promise<void> {
-  await page.goto("/");
+  await openLists(page);
   const tutorial = page
     .getByRole("list", { name: "Lists" })
     .getByRole("link", { name: "Getting started", exact: true });

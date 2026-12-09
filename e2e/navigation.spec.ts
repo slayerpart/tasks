@@ -90,9 +90,10 @@ function screenFocusIsHidden(page: Page, title: string): Promise<boolean> {
 }
 
 test("after a page load, the screen has the focus without a focus ring", async ({ page }) => {
+  // A new device starts in its tutorial.
   await page.goto("/");
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
-  expect(await screenFocusIsHidden(page, "Lists")).toBe(true);
+  await expect(page.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
+  expect(await screenFocusIsHidden(page, "Getting started")).toBe(true);
 
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
@@ -102,6 +103,11 @@ test("after a page load, the screen has the focus without a focus ring", async (
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
   expect(await screenFocusIsHidden(page, "Tasks")).toBe(true);
+
+  await page.getByRole("link", { name: "Lists" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  expect(await screenFocusIsHidden(page, "Lists")).toBe(true);
 });
 
 test("after a page load, a keyboard user sees the focus ring again", async ({ page, hasTouch }) => {

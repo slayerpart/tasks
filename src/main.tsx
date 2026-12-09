@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
-import { forgetRoute, startRouting } from "./app/router.ts";
+import { forgetRoute, openList, parseRoute, startRouting } from "./app/router.ts";
 import { openAppStore } from "./app/store.ts";
 import { browserCommandContext } from "./model/commands.ts";
 import { isUntouchedTutorial, tutorialMutations } from "./model/tutorial.ts";
@@ -51,6 +51,11 @@ async function main(): Promise<void> {
     browserCommandContext,
     (state, context) => tutorialMutations(state, context, currentInputMode()),
   );
+  // A new device opens its first list, the tutorial, so the user learns on it at once. A link
+  // to another screen still opens that screen.
+  if (store.firstList !== null && parseRoute(window.location.pathname)?.screen === "lists") {
+    openList(store.firstList);
+  }
   // The theme of the account wins over the copy of the last start, also after a sync.
   const showTheme = () => {
     const theme = themeOrDefault(store.getSnapshot().state.settings.theme);

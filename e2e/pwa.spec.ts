@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { changesSaved, openLists } from "./app.ts";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -8,7 +9,7 @@ test.beforeEach(({ browserName }) => {
 
 /** Opens the app and waits until its service worker controls the page. */
 async function openWithWorker(page: Page): Promise<void> {
-  await page.goto("/");
+  await openLists(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   // The first page load ran without the worker. The next one runs through it.
   await page.reload();
@@ -42,6 +43,7 @@ test("the app starts without a network, with its lists", async ({ page, context 
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "Groceries", exact: true })).toBeVisible();
+  await changesSaved(page);
 
   await context.setOffline(true);
   await page.reload();

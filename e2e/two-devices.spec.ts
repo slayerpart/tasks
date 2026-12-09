@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { signIn, uniqueEmail } from "./account.ts";
+import { openLists } from "./app.ts";
 
 /** `page` is the first device. `other` is a second device, with its own data and cookies. */
 const test = base.extend<{ other: Page }>({
@@ -11,11 +12,6 @@ const test = base.extend<{ other: Page }>({
 });
 
 const listsHeading = { level: 1, name: "Lists" } as const;
-
-async function openLists(page: Page): Promise<void> {
-  await page.goto("/");
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
-}
 
 /** Signs in from the lists, and goes back to the lists. */
 async function signInFromLists(page: Page, email: string): Promise<void> {

@@ -1,15 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./account.ts";
-import { transitionDone } from "./app.ts";
+import { openLists, transitionDone } from "./app.ts";
 import { pull } from "./gestures.ts";
 
 const settingsHeading = { level: 1, name: "Settings" } as const;
 const listsHeading = { level: 1, name: "Lists" } as const;
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  await openLists(page);
 });
 
 test("the settings open above the lists, and back goes down to the lists", async ({ page }) => {

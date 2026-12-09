@@ -21,23 +21,46 @@ const tutorial = {
   ],
 } as const;
 
-test("a new device starts with a tutorial in the words of its input", async ({
-  page,
-  hasTouch,
-}) => {
+test("a new device opens its tutorial, in the words of its input", async ({ page, hasTouch }) => {
   await page.goto("/");
-  const lists = page.getByRole("list", { name: "Lists" }).getByRole("link");
-  await expect(lists).toHaveText(["Getting started"]);
-  await expect(lists.first()).toHaveAccessibleDescription("6 open tasks");
 
-  await lists.first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
   await transitionDone(page);
-
   const titles = await page
     .getByRole("list", { name: "Getting started" })
     .getByRole("checkbox")
     .evaluateAll((boxes) => boxes.map((box) => box.getAttribute("aria-label")));
   expect(titles).toEqual(hasTouch ? tutorial.touch : tutorial.pointer);
+});
+
+test("the tutorial is the only list, below it are the lists", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Lists" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Lists" })).toBeVisible();
+  const lists = page.getByRole("list", { name: "Lists" }).getByRole("link");
+  await expect(lists).toHaveText(["Getting started"]);
+  await expect(lists.first()).toHaveAccessibleDescription("6 open tasks");
+});
+
+test("a new device that opens a link to the settings shows the settings", async ({ page }) => {
+  await page.goto("/settings");
+
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await page.getByRole("link", { name: "Lists" }).click();
+  await expect(page.getByRole("link", { name: "Getting started", exact: true })).toBeVisible();
+});
+
+test("after the tutorial, the next start opens the screen that the user left", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Lists" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lists" })).toBeVisible();
+
+  await page.reload();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Lists" })).toBeVisible();
 });
 
 test("the tutorial teaches by doing: its first task completes like any other", async ({
@@ -46,7 +69,6 @@ test("the tutorial teaches by doing: its first task completes like any other", a
 }) => {
   test.skip(hasTouch, "The check box is the way of a mouse.");
   await page.goto("/");
-  await page.getByRole("link", { name: "Getting started", exact: true }).click();
   await transitionDone(page);
 
   await page.getByRole("checkbox", { name: tutorial.pointer[0] }).click();

@@ -14,6 +14,18 @@ describe("openAppStore", () => {
     expect(visibleLists(store.getSnapshot().state).map((list) => list.title)).toEqual(["Tasks"]);
   });
 
+  it("tells which first list it created, only on the first start", async () => {
+    const local = createMemoryLocalStore();
+    const first = await openAppStore(local);
+    await first.idle();
+
+    const second = await openAppStore(local);
+
+    expect(first.firstList).not.toBeNull();
+    expect(first.firstList).toBe(visibleLists(first.getSnapshot().state)[0]?.id);
+    expect(second.firstList).toBeNull();
+  });
+
   it("does not create a first list again after the user deleted all lists", async () => {
     const local = createMemoryLocalStore();
     const first = await openAppStore(local);

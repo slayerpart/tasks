@@ -1,13 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openFirstList } from "./app.ts";
+import { openFirstList, openLists } from "./app.ts";
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`${colorScheme} color scheme`, () => {
     test.use({ colorScheme });
 
     test("shows the lists screen without accessibility violations", async ({ page }) => {
-      await page.goto("/");
+      await openLists(page);
 
       await expect(page).toHaveTitle("Lists - Tasks");
       await expect(
