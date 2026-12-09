@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
+          globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
           // Each page of the app is the same page. The API is never cached: the sync handles
           // a missing network itself.
           navigateFallback: "/index.html",

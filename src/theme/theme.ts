@@ -13,6 +13,10 @@ export interface Theme {
   readonly surface: SchemeColor;
   readonly text: SchemeColor;
   readonly focus: SchemeColor;
+  /** The screen title and the controls of the header, in the hue of the theme. */
+  readonly heading: SchemeColor;
+  /** The tips, a quiet text in the hue of the theme. It has 4.5:1 contrast with the surface. */
+  readonly hintText: SchemeColor;
   /**
    * The heat colors of open tasks. Task titles are 20 px and bold, which is large text in WCAG
    * terms. Every mix of the two colors must have 3:1 contrast with the row text.
@@ -21,6 +25,11 @@ export interface Theme {
   readonly heatEnd: SchemeColor;
   /** The text and the icons on heat colors and on the swipe colors. */
   readonly rowText: SchemeColor;
+  /**
+   * The share of the row color in the row text, 0 to 1: the text takes a trace of its row. A
+   * theme whose rows are close to 3:1 takes less.
+   */
+  readonly rowTextTint: number;
   readonly completedSurface: SchemeColor;
   /** Also small text on the surface, for example tips. It has 4.5:1 contrast. */
   readonly completedText: SchemeColor;
@@ -39,6 +48,7 @@ function same(color: Color): SchemeColor {
 
 /** The neutral colors of the screens. Most themes change only the rows and the accent. */
 const neutral = {
+  rowTextTint: 0.12,
   surface: { light: "oklch(98% 0.004 60)", dark: "oklch(17% 0.006 60)" },
   text: { light: "oklch(22% 0.01 60)", dark: "oklch(95% 0.005 60)" },
   rowText: same("oklch(100% 0 0)"),
@@ -58,6 +68,20 @@ function accent(hue: number, chroma = 0.15): SchemeColor {
   };
 }
 
+/** The text of the screens in the hue of the theme: the titles strong, the tips quiet. */
+function tinted(hue: number): Pick<Theme, "heading" | "hintText"> {
+  return {
+    heading: {
+      light: `oklch(46% 0.14 ${String(hue)})`,
+      dark: `oklch(84% 0.08 ${String(hue)})`,
+    },
+    hintText: {
+      light: `oklch(50% 0.035 ${String(hue)})`,
+      dark: `oklch(72% 0.03 ${String(hue)})`,
+    },
+  };
+}
+
 /** Light rows with dark text need light action colors and a light track. */
 function lightActions(
   track: OklchColor,
@@ -72,42 +96,51 @@ function lightActions(
 export const themes = {
   heat: {
     ...neutral,
+    ...tinted(27),
+    // The orange end is close to 3:1 with white text.
+    rowTextTint: 0.06,
     focus: { light: "oklch(55% 0.2 260)", dark: "oklch(75% 0.15 260)" },
     heatStart: same("oklch(54.5% 0.205 27)"),
     heatEnd: same("oklch(66.5% 0.152 57)"),
   },
   ocean: {
     ...neutral,
+    ...tinted(250),
     focus: accent(250, 0.14),
     heatStart: same("oklch(46% 0.15 262)"),
     heatEnd: same("oklch(60% 0.095 215)"),
   },
   forest: {
     ...neutral,
+    ...tinted(150),
     focus: accent(150, 0.12),
     heatStart: same("oklch(45% 0.11 155)"),
     heatEnd: same("oklch(60% 0.13 128)"),
   },
   dusk: {
     ...neutral,
+    ...tinted(300),
     focus: accent(300),
     heatStart: same("oklch(46% 0.19 295)"),
     heatEnd: same("oklch(60% 0.2 350)"),
   },
   sakura: {
     ...neutral,
+    ...tinted(355),
     focus: accent(355),
     heatStart: same("oklch(52% 0.19 0)"),
     heatEnd: same("oklch(64% 0.14 345)"),
   },
   frost: {
     ...neutral,
+    ...tinted(235),
     focus: accent(235, 0.1),
     heatStart: same("oklch(44% 0.07 245)"),
     heatEnd: same("oklch(62% 0.045 220)"),
   },
   neon: {
     ...neutral,
+    ...tinted(328),
     ...lightActions("oklch(88% 0.02 300)"),
     focus: accent(328),
     heatStart: same("oklch(70% 0.27 328)"),
@@ -116,6 +149,7 @@ export const themes = {
   },
   citrus: {
     ...neutral,
+    ...tinted(130),
     ...lightActions("oklch(90% 0.02 120)"),
     focus: accent(130, 0.13),
     heatStart: same("oklch(82% 0.2 135)"),
@@ -128,10 +162,14 @@ export const themes = {
     surface: { light: "#eff1f5", dark: "#1e1e2e" },
     text: { light: "#4c4f69", dark: "#cdd6f4" },
     focus: { light: "#8839ef", dark: "#cba6f7" },
+    // Mauve, the accent of the palette.
+    heading: { light: "#8839ef", dark: "#cba6f7" },
+    hintText: { light: "#5c5f77", dark: "#a6adc8" },
     heatStart: { light: "#d20f39", dark: "#f38ba8" },
     // Peach misses the contrast with the light row text, so Latte goes from red to mauve.
     heatEnd: { light: "#8839ef", dark: "#fab387" },
     rowText: { light: "#eff1f5", dark: "#11111b" },
+    rowTextTint: 0.12,
     completedSurface: { light: "#e6e9ef", dark: "#313244" },
     completedText: { light: "#5c5f77", dark: "#a6adc8" },
     swipeTrack: { light: "#4c4f69", dark: "#9399b2" },
@@ -144,9 +182,14 @@ export const themes = {
     surface: { light: "#e1e2e7", dark: "#1a1b26" },
     text: { light: "#3760bf", dark: "#c0caf5" },
     focus: { light: "#2e7de9", dark: "#7aa2f7" },
+    // The text blue of Day. The bright blue of the palette misses 4.5:1 on its surface.
+    heading: { light: "#3760bf", dark: "#7aa2f7" },
+    hintText: { light: "#4c5a8f", dark: "#a9b1d6" },
     heatStart: { light: "#9854f1", dark: "#bb9af7" },
     heatEnd: { light: "#2e7de9", dark: "#7dcfff" },
     rowText: { light: "#e1e2e7", dark: "#16161e" },
+    // The rows of Day are close to 3:1 with their text.
+    rowTextTint: 0.03,
     completedSurface: { light: "#d0d5e3", dark: "#292e42" },
     completedText: { light: "#4c5a8f", dark: "#a9b1d6" },
     swipeTrack: { light: "#3760bf", dark: "#a9b1d6" },
@@ -157,6 +200,11 @@ export const themes = {
 } as const satisfies Record<string, Theme>;
 
 export type ThemeId = keyof typeof themes;
+
+/** The tokens of a theme that are colors. */
+export type ThemeColor = {
+  [Token in keyof Theme]: Theme[Token] extends SchemeColor ? Token : never;
+}[keyof Theme];
 
 /** "system" follows the setting of the device. */
 export type ColorScheme = "system" | "light" | "dark";
@@ -185,10 +233,11 @@ function kebabCase(name: string): string {
 /** Maps a theme to CSS custom properties. Each value follows the system color scheme. */
 export function themeToCssVariables(theme: Theme): Record<`--${string}`, string> {
   return Object.fromEntries(
-    Object.entries(theme).map(([token, color]: [string, SchemeColor]) => [
-      `--color-${kebabCase(token)}`,
-      `light-dark(${color.light}, ${color.dark})`,
-    ]),
+    Object.entries(theme).map(([token, value]: [string, SchemeColor | number]) =>
+      typeof value === "number"
+        ? [`--${kebabCase(token)}`, `${String(Math.round(value * 100))}%`]
+        : [`--color-${kebabCase(token)}`, `light-dark(${value.light}, ${value.dark})`],
+    ),
   );
 }
 

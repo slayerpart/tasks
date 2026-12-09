@@ -39,6 +39,8 @@
   align-items: center;
   column-gap: 1rem;
   padding: 0.25rem 0.5rem 0.75rem;
+  /* The title and the controls take the hue of the theme. */
+  color: var(--color-heading);
 }
 
 .back {
@@ -51,7 +53,7 @@
   border-radius: 1.375rem;
   color: inherit;
   font-size: 1.0625rem;
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -65,9 +67,9 @@
   grid-column: 1 / -1;
   margin: 0;
   padding-inline: 0.75rem;
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 
 .headerActions {
@@ -141,16 +143,20 @@
 .pullPanel {
   position: absolute;
   inset-inline: 0;
-  block-size: 4rem;
-  margin-block-start: -4rem;
+  block-size: 4.125rem;
+  margin-block-start: -4.125rem;
   display: flex;
   align-items: center;
   padding-inline: 1.25rem;
   background: var(--color-heat-start);
-  color: var(--color-row-text);
-  font-size: 1.25rem;
+  color: color-mix(
+    in oklch,
+    var(--color-row-text),
+    var(--color-heat-start) var(--row-text-tint, 0%)
+  );
+  font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.008em;
   transform-origin: bottom;
 }
 
@@ -168,15 +174,15 @@
 .clearPanel {
   position: absolute;
   inset-inline: 0;
-  block-size: 4rem;
+  block-size: 4.125rem;
   display: flex;
   align-items: center;
   padding-inline: 1.25rem;
   background: var(--color-swipe-delete);
   color: var(--color-row-text);
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.008em;
   transform-origin: top;
   /* Taps go through to the free space below the list. */
   pointer-events: none;
@@ -196,14 +202,18 @@
 }
 
 .row {
-  /* Rows have the row text of the theme on heat colors. The theme guarantees 3:1 for this large,
-     bold text. */
+  /* Rows have the row text of the theme on heat colors, with a trace of the row color. The theme
+     guarantees 3:1 for this large, bold text. */
   --row-surface: color-mix(
     in oklch,
     var(--color-heat-start),
     var(--color-heat-end) calc(var(--heat, 0) * 100%)
   );
-  --row-text: var(--color-row-text);
+  --row-text: color-mix(
+    in oklch,
+    var(--color-row-text),
+    var(--row-surface) var(--row-text-tint, 0%)
+  );
   --row-focus: var(--color-row-text);
 
   /* The row is the track that a swipe reveals. The content layer moves over it. */
@@ -258,19 +268,19 @@
   display: flex;
   align-items: center;
   /* It grows with a spread wider than one row, so no gap shows next to it. */
-  block-size: max(4rem, var(--pinch, 0px));
+  block-size: max(4.125rem, var(--pinch, 0px));
   padding-inline: 1.25rem;
   translate: 0 -50%;
   clip-path: inset(max(0px, calc(50% - var(--pinch, 0px) / 2)) 0);
   background: var(--row-surface);
   color: color-mix(in oklch, var(--color-row-text) 75%, transparent);
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.008em;
 }
 
 .pinchPanel[data-armed="true"] {
-  color: var(--color-row-text);
+  color: color-mix(in oklch, var(--color-row-text), var(--row-surface) var(--row-text-tint, 0%));
 }
 
 .screen[data-reordering],
@@ -322,7 +332,7 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  min-block-size: 4rem;
+  min-block-size: 4.125rem;
   padding-inline: 0.5rem;
   background: var(--row-surface);
   box-shadow:
@@ -349,11 +359,11 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  /* 20 px bold is large text in WCAG terms. The heat palette depends on it. */
-  font-size: 1.25rem;
+  /* 19 px bold is large text in WCAG terms (from 18.66 px). The heat palette depends on it. */
+  font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.008em;
   text-align: start;
   /* A long word breaks, so a title never makes the row wider than the screen. */
   overflow-wrap: anywhere;
@@ -398,7 +408,7 @@ a.title {
   block-size: 1lh;
   padding-inline: 0.5rem;
   overflow: hidden;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -639,8 +649,9 @@ a.title {
   margin: 0;
   padding: 1.5rem 1.25rem;
   list-style: none;
-  color: var(--color-completed-text);
+  color: var(--color-hint-text);
   font-size: 1rem;
+  font-weight: 450;
   line-height: 1.4;
 }
 

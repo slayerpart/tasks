@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrast, mixOklch, parseColor } from "./color.ts";
-import { applyTheme, defaultTheme, themes, type Theme } from "./theme.ts";
+import { applyTheme, defaultTheme, themes, type Theme, type ThemeColor } from "./theme.ts";
 
 describe("applyTheme", () => {
   it("writes each token as a kebab-case CSS variable that follows the color scheme", () => {
@@ -18,10 +18,18 @@ describe("applyTheme", () => {
       `light-dark(${defaultTheme.completedText.light}, ${defaultTheme.completedText.dark})`,
     );
   });
+
+  it("writes the tint of the row text as a percentage", () => {
+    const root = document.createElement("div");
+
+    applyTheme(themes.ocean, root);
+
+    expect(root.style.getPropertyValue("--row-text-tint")).toBe("12%");
+  });
 });
 
 /** The contrast of two tokens of a theme in one color scheme. */
-function ratio(theme: Theme, scheme: "light" | "dark", a: keyof Theme, b: keyof Theme): number {
+function ratio(theme: Theme, scheme: "light" | "dark", a: ThemeColor, b: ThemeColor): number {
   return contrast(parseColor(theme[a][scheme]), parseColor(theme[b][scheme]));
 }
 
@@ -34,6 +42,18 @@ describe.each(Object.entries(themes))("the %s theme", (_, theme: Theme) => {
       // Rows mix the two colors by their place, in steps of at least a fifth.
       for (let step = 0; step <= 20; step++) {
         expect(contrast(mixOklch(start, end, step / 20), text)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it("has 3:1 between the tinted row text and every heat color", () => {
+      const start = parseColor(theme.heatStart[scheme]);
+      const end = parseColor(theme.heatEnd[scheme]);
+      const text = parseColor(theme.rowText[scheme]);
+      for (let step = 0; step <= 20; step++) {
+        const surface = mixOklch(start, end, step / 20);
+        // As the CSS of the rows: the row text with a trace of the row color.
+        const tinted = mixOklch(text, surface, theme.rowTextTint);
+        expect(contrast(surface, tinted)).toBeGreaterThanOrEqual(3);
       }
     });
 
@@ -51,6 +71,11 @@ describe.each(Object.entries(themes))("the %s theme", (_, theme: Theme) => {
       expect(ratio(theme, scheme, "errorText", "surface")).toBeGreaterThanOrEqual(4.5);
       expect(ratio(theme, scheme, "completedText", "surface")).toBeGreaterThanOrEqual(4.5);
       expect(ratio(theme, scheme, "completedText", "completedSurface")).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(theme, scheme, "hintText", "surface")).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("has 4.5:1 between the screen title and the surface, more than its large text needs", () => {
+      expect(ratio(theme, scheme, "heading", "surface")).toBeGreaterThanOrEqual(4.5);
     });
 
     it("has 3:1 between the focus ring and the surface", () => {
