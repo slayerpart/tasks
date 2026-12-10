@@ -26,6 +26,11 @@ export interface Theme {
   /** The text and the icons on heat colors and on the swipe colors. */
   readonly rowText: SchemeColor;
   /**
+   * A soft shadow under the row text: blackish under white letters, whitish under dark ones.
+   * The contrast checks do not count it: the row text has its contrast without it.
+   */
+  readonly rowTextShadow: SchemeColor;
+  /**
    * The share of the row color in the row text, 0 to 1: the text takes a trace of its row. A
    * theme whose rows are close to 3:1 takes less.
    */
@@ -46,9 +51,15 @@ function same(color: Color): SchemeColor {
   return { light: color, dark: color };
 }
 
+/** The soft shadow under white row letters. */
+const darkShadow = "oklch(19% 0.017 285 / 0.6)";
+/** The soft shadow under dark row letters. */
+const lightShadow = "oklch(100% 0 0 / 0.6)";
+
 /** The neutral colors of the screens. Most themes change only the rows and the accent. */
 const neutral = {
   rowTextTint: 0.12,
+  rowTextShadow: same(darkShadow),
   surface: { light: "oklch(98% 0.004 60)", dark: "oklch(17% 0.006 60)" },
   text: { light: "oklch(22% 0.01 60)", dark: "oklch(95% 0.005 60)" },
   rowText: same("oklch(100% 0 0)"),
@@ -146,6 +157,7 @@ export const themes = {
     heatStart: same("oklch(70% 0.27 328)"),
     heatEnd: same("oklch(85% 0.14 200)"),
     rowText: same("oklch(20% 0.06 300)"),
+    rowTextShadow: same(lightShadow),
   },
   citrus: {
     ...neutral,
@@ -155,6 +167,7 @@ export const themes = {
     heatStart: same("oklch(82% 0.2 135)"),
     heatEnd: same("oklch(90% 0.17 100)"),
     rowText: same("oklch(26% 0.06 125)"),
+    rowTextShadow: same(lightShadow),
   },
   // Latte in the light color scheme and Mocha in the dark one. Where a palette color misses the
   // contrast for our use, a darker color of the same palette or hue takes its place.
@@ -169,6 +182,8 @@ export const themes = {
     // Peach misses the contrast with the light row text, so Latte goes from red to mauve.
     heatEnd: { light: "#8839ef", dark: "#fab387" },
     rowText: { light: "#eff1f5", dark: "#11111b" },
+    // Latte has white letters, Mocha dark ones.
+    rowTextShadow: { light: darkShadow, dark: lightShadow },
     rowTextTint: 0.12,
     completedSurface: { light: "#e6e9ef", dark: "#313244" },
     completedText: { light: "#5c5f77", dark: "#a6adc8" },
@@ -185,12 +200,13 @@ export const themes = {
     // The text blue of Day. The bright blue of the palette misses 4.5:1 on its surface.
     heading: { light: "#3760bf", dark: "#7aa2f7" },
     hintText: { light: "#4c5a8f", dark: "#a9b1d6" },
-    // Night has whitish row text, as Day. Its bright palette colors are too light for it, so
-    // the rows use the palette purple (#9d7cd8) and blue (#7aa2f7), each mixed half with the
-    // background of Night.
-    heatStart: { light: "#9854f1", dark: "#524b7b" },
-    heatEnd: { light: "#2e7de9", dark: "#4d5887" },
-    rowText: { light: "#e1e2e7", dark: "#c0caf5" },
+    // Night has white row text. Its bright palette colors are too light for it, so the rows
+    // use the palette purple (#9d7cd8) and blue (#7aa2f7), each mixed 20% with the background
+    // of Night.
+    heatStart: { light: "#9854f1", dark: "#7d68b3" },
+    heatEnd: { light: "#2e7de9", dark: "#6983c9" },
+    rowText: { light: "#e1e2e7", dark: "#ffffff" },
+    rowTextShadow: same(darkShadow),
     // The rows of Day are close to 3:1 with their text.
     rowTextTint: 0.03,
     completedSurface: { light: "#d0d5e3", dark: "#292e42" },

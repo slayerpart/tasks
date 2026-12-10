@@ -231,6 +231,10 @@
 /* A completed task moves down under the open tasks, not over them. */
 .row[data-kind="open"] {
   z-index: 1;
+  /* A soft shadow under the row text, where the theme has one. */
+  text-shadow:
+    0 1px 2px var(--color-row-text-shadow, transparent),
+    0 0 1px color-mix(in oklch, var(--color-row-text-shadow, transparent) 66%, transparent);
 }
 
 /* A dropped row stays above the others while it glides into its slot. */
@@ -371,6 +375,8 @@
 
 .title {
   cursor: text;
+  /* A button has no text shadow by default. The title takes the shadow of its row. */
+  text-shadow: inherit;
 }
 
 /*

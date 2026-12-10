@@ -119,3 +119,19 @@ for (const theme of themeNames) {
     });
   }
 }
+
+test("the titles of open tasks and lists have the soft shadow of the theme", async ({ page }) => {
+  await openFirstList(page);
+  await addTasks(page, ["Milk"]);
+
+  // A dark shadow under the white letters of Heat. A button has no shadow of its own.
+  await expect(page.getByRole("button", { name: "Edit Milk" })).toHaveCSS(
+    "text-shadow",
+    /oklch\(0\.19 .*0px 1px 2px/,
+  );
+  await page.getByRole("link", { name: "Lists" }).click();
+  await expect(page.getByRole("link", { name: "Tasks", exact: true })).toHaveCSS(
+    "text-shadow",
+    /oklch\(0\.19 .*0px 1px 2px/,
+  );
+});

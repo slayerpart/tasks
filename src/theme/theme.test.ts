@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, mixOklch, parseColor } from "./color.ts";
+import { contrast, luminance, mixOklch, parseColor } from "./color.ts";
 import { applyTheme, defaultTheme, themes, type Theme, type ThemeColor } from "./theme.ts";
 
 describe("applyTheme", () => {
@@ -55,6 +55,15 @@ describe.each(Object.entries(themes))("the %s theme", (_, theme: Theme) => {
         const tinted = mixOklch(text, surface, theme.rowTextTint);
         expect(contrast(surface, tinted)).toBeGreaterThanOrEqual(3);
       }
+    });
+
+    it("has a dark shadow under light row letters, and a light one under dark letters", () => {
+      const lettersAreLight = luminance(parseColor(theme.rowText[scheme])) > 0.18;
+      const shadowLightness = Number(
+        /^oklch\((?<l>[\d.]+)%/.exec(theme.rowTextShadow[scheme])?.groups?.["l"],
+      );
+
+      expect(shadowLightness < 50).toBe(lettersAreLight);
     });
 
     it("has 3:1 between the row text and the swipe colors", () => {
