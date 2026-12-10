@@ -185,16 +185,20 @@ export const themes = {
     // The text blue of Day. The bright blue of the palette misses 4.5:1 on its surface.
     heading: { light: "#3760bf", dark: "#7aa2f7" },
     hintText: { light: "#4c5a8f", dark: "#a9b1d6" },
-    heatStart: { light: "#9854f1", dark: "#bb9af7" },
-    heatEnd: { light: "#2e7de9", dark: "#7dcfff" },
-    rowText: { light: "#e1e2e7", dark: "#16161e" },
+    // Night has whitish row text, as Day. Its bright palette colors are too light for it, so
+    // the rows use the palette purple (#9d7cd8) and blue (#7aa2f7), each mixed half with the
+    // background of Night.
+    heatStart: { light: "#9854f1", dark: "#524b7b" },
+    heatEnd: { light: "#2e7de9", dark: "#4d5887" },
+    rowText: { light: "#e1e2e7", dark: "#c0caf5" },
     // The rows of Day are close to 3:1 with their text.
     rowTextTint: 0.03,
     completedSurface: { light: "#d0d5e3", dark: "#292e42" },
     completedText: { light: "#4c5a8f", dark: "#a9b1d6" },
-    swipeTrack: { light: "#3760bf", dark: "#a9b1d6" },
-    swipeComplete: { light: "#587539", dark: "#9ece6a" },
-    swipeDelete: { light: "#a8323e", dark: "#f7768e" },
+    // The swipe colors of Night are the palette green and red, darker, for the whitish icons.
+    swipeTrack: { light: "#3760bf", dark: "#16161e" },
+    swipeComplete: { light: "#587539", dark: "#446b00" },
+    swipeDelete: { light: "#a8323e", dark: "#8e2e44" },
     errorText: { light: "#a8323e", dark: "#f7768e" },
   },
 } as const satisfies Record<string, Theme>;
