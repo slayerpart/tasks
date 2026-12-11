@@ -1,11 +1,5 @@
 import { useDrag } from "@use-gesture/react";
-import {
-  animate,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-  type MotionValue,
-} from "motion/react";
+import { useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import {
   useEffect,
   useRef,
@@ -16,6 +10,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
+import { animateValue } from "../../ui/lazy-motion.ts";
 import { rowSpring } from "../../ui/motion.ts";
 import { pullConfig, pullState, type PullAction } from "./pull.ts";
 import { useClickGuard } from "./use-click-guard.ts";
@@ -110,7 +105,7 @@ export function usePull({
 
   function settle(): void {
     if (reducedMotion === true) y.jump(0);
-    else void animate(y, 0, rowSpring);
+    else void animateValue(y, 0, rowSpring);
   }
 
   const bind = useDrag(

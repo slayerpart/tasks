@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App.tsx";
+import { loadLazyScreens } from "../../app/lazy-screens.tsx";
 import { openAppStore } from "../../app/store.ts";
 import { StoreProvider } from "../../app/store-context.tsx";
 import { FeedbackProvider, FeedbackSettingsProvider } from "../../feedback/feedback-context.tsx";
@@ -21,6 +22,8 @@ async function renderAt(path: string, sync: Partial<FakeSyncState> = {}) {
   window.history.replaceState(null, "", path);
   const store = await openAppStore(createMemoryLocalStore());
   const fake = createFakeSync(sync);
+  // The screens that the app loads after its first paint are ready, as on a real device.
+  await loadLazyScreens();
   render(
     <StoreProvider store={store}>
       <FeedbackProvider feedback={createRecordingFeedback().feedback}>

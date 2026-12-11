@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { rowSpring } from "../../ui/motion.ts";
 import type { InputMode } from "../../ui/use-input-mode.ts";
 import styles from "../rows/rows.module.css";
@@ -17,7 +17,7 @@ export function AllDone({ mode, shown }: AllDoneProps) {
   return (
     <AnimatePresence initial={false}>
       {shown && (
-        <motion.p
+        <m.p
           key="all-done"
           className={styles["allDone"]}
           data-mode={mode}
@@ -31,7 +31,7 @@ export function AllDone({ mode, shown }: AllDoneProps) {
             <path d="M7.5 12.5l3 3 6-6.5" />
           </svg>
           All done
-        </motion.p>
+        </m.p>
       )}
     </AnimatePresence>
   );

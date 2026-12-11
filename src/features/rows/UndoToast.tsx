@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { AnimatePresence, m, useIsPresent } from "motion/react";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { MutationId } from "../../model/types.ts";
 import { rowSpring } from "../../ui/motion.ts";
@@ -74,7 +74,7 @@ function ToastCard({
   }, [paused, toast.mutationId]);
 
   return (
-    <motion.div
+    <m.div
       className={styles["toast"]}
       data-toast=""
       inert={!present}
@@ -96,7 +96,7 @@ function ToastCard({
       }}
     >
       <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
+        <m.span
           key={toast.mutationId}
           className={styles["message"]}
           // A new message pushes the old one up and out of the card.
@@ -106,7 +106,7 @@ function ToastCard({
           transition={rowSpring}
         >
           {toast.message}
-        </motion.span>
+        </m.span>
       </AnimatePresence>
       {/*
         The time that is left for the undo. A pause gives the toast its full time again, so the
@@ -135,6 +135,6 @@ function ToastCard({
           </kbd>
         )}
       </button>
-    </motion.div>
+    </m.div>
   );
 }

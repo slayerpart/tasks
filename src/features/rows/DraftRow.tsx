@@ -1,4 +1,4 @@
-import { motion, useIsPresent, useReducedMotion } from "motion/react";
+import { m, useIsPresent, useReducedMotion } from "motion/react";
 import { use } from "react";
 import { rowSpring } from "../../ui/motion.ts";
 import { ScreenLeavingContext } from "../../ui/screen-leaving.ts";
@@ -33,7 +33,7 @@ export function DraftRow({
   // A row that leaves stays visible during its exit animation, but nobody can reach it.
   const present = useIsPresent();
   return (
-    <motion.li
+    <m.li
       // With reduced motion, rows jump to their place. No layout projection runs.
       layout={reducedMotion === true || leaving ? false : "position"}
       transition={rowSpring}
@@ -50,6 +50,6 @@ export function DraftRow({
         {checkable && <span className={styles["checkPlaceholder"]} aria-hidden="true" />}
         <TitleInput initialTitle="" label={label} onCommit={onCommit} onCancel={onCancel} />
       </div>
-    </motion.li>
+    </m.li>
   );
 }

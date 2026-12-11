@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import {
   use,
   useEffect,
@@ -472,7 +472,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
       ? [
           ...listRows.slice(0, gap),
           // Mouse only. The keyboard adds a list with the "Add list" button or N.
-          <motion.li
+          <m.li
             key="insert-gap"
             className={styles["insertGap"]}
             layout="position"
@@ -486,7 +486,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
             }}
           >
             <span className={styles["insertGapLabel"]}>+ Add list</span>
-          </motion.li>,
+          </m.li>,
           ...listRows.slice(gap),
         ]
       : draft === null
@@ -599,7 +599,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
         </h1>
       </header>
       <div className={styles["pullArea"]}>
-        <motion.div ref={pullContentRef} className={styles["pullContent"]} style={{ y: pull.y }}>
+        <m.div ref={pullContentRef} className={styles["pullContent"]} style={{ y: pull.y }}>
           {pinch?.kind === "insert" && (
             // Touch only. A screen reader user adds a list with the "Add list" button.
             <div
@@ -612,7 +612,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
             </div>
           )}
           {/* Touch only. Everyone else has the "Add list" button. */}
-          <motion.div
+          <m.div
             ref={pullPanelRef}
             className={styles["pullPanel"]}
             data-armed={pull.armed === "add" || pull.armed === "up"}
@@ -625,7 +625,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
               : pull.armed === "add"
                 ? "Release to add"
                 : "Pull to add a list"}
-          </motion.div>
+          </m.div>
           <ul
             ref={listRef}
             className={styles["list"]}
@@ -639,7 +639,7 @@ export function ListsScreen({ from, onFindList }: ListsScreenProps) {
             </AnimatePresence>
           </ul>
           {inputMode === "pointer" && hints}
-        </motion.div>
+        </m.div>
       </div>
       {inputMode === "touch" && (
         // Touch only, like Clear: a tap on the free space below the lists adds a list at the

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
+import { AnimatePresence, m, useReducedMotion, type Variants } from "motion/react";
 import { useEffect, useState } from "react";
 import type { ListId } from "../../model/types.ts";
 import { rowSpring } from "../../ui/motion.ts";
@@ -62,7 +62,7 @@ export function RollingCount({ listId, value }: RollingCountProps) {
     <span className={styles["count"]} aria-hidden="true">
       <AnimatePresence initial={false} custom={last.direction}>
         {shown > 0 && (
-          <motion.span
+          <m.span
             key={shown}
             custom={last.direction}
             variants={variants}
@@ -72,7 +72,7 @@ export function RollingCount({ listId, value }: RollingCountProps) {
             transition={rowSpring}
           >
             {shown}
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
     </span>

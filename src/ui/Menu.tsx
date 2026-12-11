@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { AnimatePresence, m, useIsPresent } from "motion/react";
 import {
   useEffect,
   useId,
@@ -217,7 +217,7 @@ function MenuList({ id, label, items, initialFocus, anchorRef, menuRef, onClose 
   }
 
   return (
-    <motion.div
+    <m.div
       ref={menuRef}
       id={id}
       role="menu"
@@ -252,6 +252,6 @@ function MenuList({ id, label, items, initialFocus, anchorRef, menuRef, onClose 
           {item.label}
         </button>
       ))}
-    </motion.div>
+    </m.div>
   );
 }

@@ -1,6 +1,6 @@
 import { Analytics } from "@vercel/analytics/react";
-import { AnimatePresence, MotionConfig } from "motion/react";
-import { useEffect, useState } from "react";
+import { AnimatePresence, LazyMotion, MotionConfig } from "motion/react";
+import { Suspense, useEffect, useState } from "react";
 import styles from "./App.module.css";
 import {
   goUp,
@@ -13,17 +13,18 @@ import {
   useRoute,
   type Route,
 } from "./app/router.ts";
+import { ListSwitcher, loadLazyScreens, SettingsScreen } from "./app/lazy-screens.tsx";
 import { useAppSnapshot, useAppStore } from "./app/store-context.tsx";
 import { useFeedback } from "./feedback/feedback-context.tsx";
 import { ListsScreen } from "./features/lists/ListsScreen.tsx";
-import { SettingsScreen } from "./features/settings/SettingsScreen.tsx";
-import { ListSwitcher, type SwitcherChoice } from "./features/switcher/ListSwitcher.tsx";
+import type { SwitcherChoice } from "./features/switcher/ListSwitcher.tsx";
 import { TaskListScreen } from "./features/tasks/TaskListScreen.tsx";
 import * as commands from "./model/commands.ts";
 import type { ListId } from "./model/types.ts";
 import { SyncStatusBar } from "./sync/SyncStatusBar.tsx";
 import { ScreenTransition, type Transition } from "./ui/ScreenTransition.tsx";
 import { isSwitcherKey } from "./ui/shortcuts.ts";
+import { loadMotionFeatures } from "./ui/lazy-motion.ts";
 import { focusElement } from "./ui/input-modality.ts";
 
 const appName = "Tasks";
@@ -66,6 +67,10 @@ function focusScreen(rowId: string | null): void {
 export function App() {
   const store = useAppStore();
   const feedback = useFeedback();
+  // After the first paint, so the first screen does not wait for them.
+  useEffect(() => {
+    void loadLazyScreens();
+  }, []);
   const { state, saveFailed } = useAppSnapshot();
   const route = useRoute();
   const listId = route?.screen === "list" ? route.listId : null;
@@ -157,60 +162,66 @@ export function App() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <main className={styles["main"]}>
-        {/* The old screen learns the move from `custom`, so its rows know where to go. */}
-        <AnimatePresence initial={false} custom={shown.transition}>
-          <ScreenTransition
-            // A new screen for each move, so no draft or focus moves to another list.
-            key={shown.count}
-            screen={screen.screen}
-            transition={shown.transition}
-            scrollY={screen.screen === "lists" ? savedListsScroll() : 0}
-          >
-            {list !== null ? (
-              <TaskListScreen list={list} onFindList={openSwitcher} />
-            ) : screen.screen === "settings" ? (
-              <SettingsScreen />
-            ) : (
-              <ListsScreen
-                from={
-                  shown.transition?.kind === "down"
-                    ? { kind: "settings" }
-                    : lastListId === null
-                      ? { kind: "start" }
-                      : { kind: "list", listId: lastListId }
-                }
-                onFindList={openSwitcher}
-              />
+    <LazyMotion features={loadMotionFeatures} strict>
+      <MotionConfig reducedMotion="user">
+        <main className={styles["main"]}>
+          {/* The old screen learns the move from `custom`, so its rows know where to go. */}
+          <AnimatePresence initial={false} custom={shown.transition}>
+            <ScreenTransition
+              // A new screen for each move, so no draft or focus moves to another list.
+              key={shown.count}
+              screen={screen.screen}
+              transition={shown.transition}
+              scrollY={screen.screen === "lists" ? savedListsScroll() : 0}
+            >
+              {list !== null ? (
+                <TaskListScreen list={list} onFindList={openSwitcher} />
+              ) : screen.screen === "settings" ? (
+                <Suspense fallback={null}>
+                  <SettingsScreen />
+                </Suspense>
+              ) : (
+                <ListsScreen
+                  from={
+                    shown.transition?.kind === "down"
+                      ? { kind: "settings" }
+                      : lastListId === null
+                        ? { kind: "start" }
+                        : { kind: "list", listId: lastListId }
+                  }
+                  onFindList={openSwitcher}
+                />
+              )}
+            </ScreenTransition>
+          </AnimatePresence>
+          {/*
+            After a move up, the focus is on the list that the user came from, so a screen reader
+            reads only its name. This tells that the lists screen is back. A list that opens
+            takes the focus with its title, which tells it already.
+          */}
+          <p className={styles["visuallyHidden"]} role="status">
+            {(shown.transition?.kind === "up" || shown.transition?.kind === "down") && (
+              <span key={shown.count}>Lists</span>
             )}
-          </ScreenTransition>
-        </AnimatePresence>
-        {/*
-          After a move up, the focus is on the list that the user came from, so a screen reader
-          reads only its name. This tells that the lists screen is back. A list that opens
-          takes the focus with its title, which tells it already.
-        */}
-        <p className={styles["visuallyHidden"]} role="status">
-          {(shown.transition?.kind === "up" || shown.transition?.kind === "down") && (
-            <span key={shown.count}>Lists</span>
-          )}
-        </p>
-        <ListSwitcher
-          open={switcherOpen}
-          currentListId={shownListId}
-          onChoose={choose}
-          onClose={() => {
-            setSwitcherOpen(false);
-          }}
-          onFocusLost={focusScreen}
-        />
-        <p className={styles["saveError"]} role="status">
-          {saveFailed ? "Could not save the last change on this device." : ""}
-        </p>
-        <SyncStatusBar onSignIn={openSettings} onSettingsScreen={screen.screen === "settings"} />
-      </main>
-      <Analytics />
-    </MotionConfig>
+          </p>
+          <Suspense fallback={null}>
+            <ListSwitcher
+              open={switcherOpen}
+              currentListId={shownListId}
+              onChoose={choose}
+              onClose={() => {
+                setSwitcherOpen(false);
+              }}
+              onFocusLost={focusScreen}
+            />
+          </Suspense>
+          <p className={styles["saveError"]} role="status">
+            {saveFailed ? "Could not save the last change on this device." : ""}
+          </p>
+          <SyncStatusBar onSignIn={openSettings} onSettingsScreen={screen.screen === "settings"} />
+        </main>
+        <Analytics />
+      </MotionConfig>
+    </LazyMotion>
   );
 }

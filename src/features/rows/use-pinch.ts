@@ -1,7 +1,8 @@
-import { animate, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
+import { animateValue } from "../../ui/lazy-motion.ts";
 import { rowSpring } from "../../ui/motion.ts";
 import { pinchArmed, pinchGapAt, type RowBox } from "./insert-gap.ts";
 import { pinchCloseProgress } from "./pinch-close.ts";
@@ -148,8 +149,8 @@ export function usePinch(
           setSpread(0);
           setCloseProgress(0);
         } else {
-          void animate(spread, 0, { ...rowSpring, onUpdate: setSpread });
-          void animate(closeProgress, 0, { ...rowSpring, onUpdate: setCloseProgress });
+          void animateValue(spread, 0, { ...rowSpring, onUpdate: setSpread });
+          void animateValue(closeProgress, 0, { ...rowSpring, onUpdate: setCloseProgress });
         }
       }
     };

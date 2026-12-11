@@ -1,5 +1,5 @@
 import {
-  motion,
+  m,
   useIsPresent,
   useMotionTemplate,
   useReducedMotion,
@@ -94,7 +94,7 @@ export function ListRow({
   // The CSS `translate` property leaves the transform free for Motion's layout animations.
   const dragTranslate = useMotionTemplate`0 ${dragY}px`;
   return (
-    <motion.li
+    <m.li
       // With reduced motion, rows jump to their place. No layout projection runs.
       // The dragged row follows the pointer, and then `dragY` brings it into its slot, so it
       // has no layout animation either.
@@ -118,7 +118,7 @@ export function ListRow({
     >
       <SwipeIcon side="start" path="M6.5 12.5l3.75 3.75L17.5 8.5" />
       <SwipeIcon side="end" path="M6 6l12 12M18 6L6 18" />
-      <motion.div
+      <m.div
         ref={contentRef}
         className={styles["rowContent"]}
         style={{ x: swipe.x }}
@@ -186,8 +186,8 @@ export function ListRow({
             <path d="M5 8h14M5 12h14M5 16h14" />
           </svg>
         </span>
-      </motion.div>
+      </m.div>
       {pulse !== null && <span key={pulse} className={styles["pulse"]} aria-hidden="true" />}
-    </motion.li>
+    </m.li>
   );
 }

@@ -1,7 +1,8 @@
 import { useDrag } from "@use-gesture/react";
-import { animate, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
+import { useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
 import { useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
+import { animateValue } from "../../ui/lazy-motion.ts";
 import { rowSpring } from "../../ui/motion.ts";
 import { armedAction, releaseAction, type SwipeAction } from "./swipe.ts";
 import { useClickGuard } from "./use-click-guard.ts";
@@ -45,7 +46,7 @@ export function useSwipe(
     if (reducedMotion === true) {
       x.jump(target);
     } else {
-      void animate(x, target, { ...rowSpring, velocity });
+      void animateValue(x, target, { ...rowSpring, velocity });
     }
   }
 

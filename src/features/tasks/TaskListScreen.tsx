@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import {
   useEffect,
   useEffectEvent,
@@ -556,7 +556,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
       ? [
           ...taskRows.slice(0, gap),
           // Mouse only. The keyboard adds a task below another one with Enter.
-          <motion.li
+          <m.li
             key="insert-gap"
             className={styles["insertGap"]}
             layout="position"
@@ -570,7 +570,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
             }}
           >
             <span className={styles["insertGapLabel"]}>+ Add task</span>
-          </motion.li>,
+          </m.li>,
           ...taskRows.slice(gap),
         ]
       : draft === null
@@ -699,7 +699,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
         </h1>
       </header>
       <div className={styles["pullArea"]}>
-        <motion.div ref={pullContentRef} className={styles["pullContent"]} style={{ y: pull.y }}>
+        <m.div ref={pullContentRef} className={styles["pullContent"]} style={{ y: pull.y }}>
           {pinch?.kind === "insert" && (
             // Touch only. A screen reader user adds a task with the "Add task" button.
             <div
@@ -712,7 +712,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
             </div>
           )}
           {/* Touch only. Everyone else has the "Add task" button. */}
-          <motion.div
+          <m.div
             ref={pullPanelRef}
             className={styles["pullPanel"]}
             data-armed={pull.armed === "add" || pull.armed === "up"}
@@ -725,7 +725,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
               : pull.armed === "add"
                 ? "Release to add"
                 : "Pull to add a task"}
-          </motion.div>
+          </m.div>
           <ul
             ref={listRef}
             className={styles["list"]}
@@ -739,7 +739,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
             </AnimatePresence>
           </ul>
           {/* Touch only. Everyone else has "Clear completed" in the list menu. */}
-          <motion.div
+          <m.div
             ref={clearPanelRef}
             className={styles["clearPanel"]}
             data-armed={pull.armed === "clear"}
@@ -747,9 +747,9 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
             aria-hidden="true"
           >
             {pull.armed === "clear" ? "Release to clear" : "Pull to clear"}
-          </motion.div>
+          </m.div>
           {inputMode === "pointer" && hints}
-        </motion.div>
+        </m.div>
       </div>
       {inputMode === "touch" && (
         // Touch only, like Clear: a tap on the free space below the list adds a task at the
@@ -778,7 +778,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
       <AnimatePresence>
         {doneBelow && toast === null && (
           // A sighted user sees where the task went. Screen readers hear the new state.
-          <motion.p
+          <m.p
             key="done-below"
             className={styles["doneBelow"]}
             initial={{ opacity: 0, y: 8 }}
@@ -787,7 +787,7 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
             aria-hidden="true"
           >
             ↓ Completed
-          </motion.p>
+          </m.p>
         )}
       </AnimatePresence>
       <UndoToast

@@ -1,11 +1,15 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SessionUser } from "./http.ts";
 import { loadNewestVersion } from "../app/app-update.ts";
-import { MismatchDialog } from "./MismatchDialog.tsx";
 import { offlineDelayMs, statusView, type StatusAction } from "./status-view.ts";
 import { useDeviceAccount, useSync, useSyncStatus } from "./sync-context.tsx";
 import styles from "./SyncStatusBar.module.css";
+
+// The dialog shows only when the device holds the data of another account, so it loads then.
+const MismatchDialog = lazy(() =>
+  import("./MismatchDialog.tsx").then((module) => ({ default: module.MismatchDialog })),
+);
 
 const actionLabels: Readonly<Record<StatusAction, string>> = {
   signIn: "Sign in",
@@ -120,7 +124,7 @@ export function SyncStatusBar({ onSignIn, onSettingsScreen }: SyncStatusBarProps
               texts never lie on each other.
             */}
             <AnimatePresence initial={false} mode="wait">
-              <motion.span
+              <m.span
                 key={view.text}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -128,7 +132,7 @@ export function SyncStatusBar({ onSignIn, onSettingsScreen }: SyncStatusBarProps
                 transition={{ duration: 0.1, ease: "easeOut" }}
               >
                 {view.text}
-              </motion.span>
+              </m.span>
             </AnimatePresence>
           </p>
           {action !== null && (
@@ -146,15 +150,17 @@ export function SyncStatusBar({ onSignIn, onSettingsScreen }: SyncStatusBarProps
         </div>
       )}
       {mismatchUser !== null && deviceAccount != null && (
-        <MismatchDialog
-          open={resolving}
-          onClose={() => {
-            setResolving(false);
-          }}
-          deviceAccount={deviceAccount}
-          user={mismatchUser}
-          onSignIn={onSignIn}
-        />
+        <Suspense fallback={null}>
+          <MismatchDialog
+            open={resolving}
+            onClose={() => {
+              setResolving(false);
+            }}
+            deviceAccount={deviceAccount}
+            user={mismatchUser}
+            onSignIn={onSignIn}
+          />
+        </Suspense>
       )}
     </>
   );

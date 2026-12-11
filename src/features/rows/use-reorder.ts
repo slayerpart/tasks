@@ -1,7 +1,8 @@
-import { animate, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
+import { useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useFeedback } from "../../feedback/feedback-context.tsx";
+import { animateValue } from "../../ui/lazy-motion.ts";
 import { rowSpring } from "../../ui/motion.ts";
 import { autoScrollDistance, reorderSlot } from "./reorder.ts";
 import { useClickGuard } from "./use-click-guard.ts";
@@ -119,7 +120,7 @@ export function useReorder<Id extends string>(
         // `dragY` jumps by a row each time the row passes a slot. Motion would read the jumps as
         // speed, and the spring would first throw the row the wrong way. So it starts at rest.
         dragY.jump(dragY.get());
-        void animate(dragY, 0, rowSpring).then(() => {
+        void animateValue(dragY, 0, rowSpring).then(() => {
           setSettling((current) => (current === id ? null : current));
         });
       }

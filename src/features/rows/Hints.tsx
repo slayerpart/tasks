@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { InputMode } from "../../ui/use-input-mode.ts";
 import { hintText, type Hint } from "./hint.ts";
 import styles from "./rows.module.css";
@@ -18,7 +18,7 @@ export function Hints({ mode, hints }: HintsProps) {
     <ul className={styles["hints"]} data-mode={mode} aria-label="Tips">
       <AnimatePresence initial={false}>
         {hints.map((hint, index) => (
-          <motion.li
+          <m.li
             key={hintText(hint)}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0, transition: { delay: index * 0.06, duration: 0.24 } }}
@@ -33,7 +33,7 @@ export function Hints({ mode, hints }: HintsProps) {
                 </kbd>
               ),
             )}
-          </motion.li>
+          </m.li>
         ))}
       </AnimatePresence>
     </ul>
