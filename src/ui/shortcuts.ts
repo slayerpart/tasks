@@ -4,7 +4,8 @@ export interface Shortcut {
   readonly keys: string;
 }
 
-const apple = /Mac|iPhone|iPad/.test(navigator.userAgent);
+/** True on Apple devices, whose keyboards show ⌘, ⌥ and ⌫. */
+export const apple = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 /** Apple keyboards use Cmd for undo. Other keyboards use Ctrl. */
 export const undoShortcut = (

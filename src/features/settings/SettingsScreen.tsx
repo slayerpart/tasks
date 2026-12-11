@@ -17,6 +17,7 @@ import { AppearanceSection } from "./AppearanceSection.tsx";
 import { DataSection } from "./DataSection.tsx";
 import { DeleteAccount } from "./DeleteAccount.tsx";
 import { FeedbackSection } from "./FeedbackSection.tsx";
+import { KeyboardSection } from "./KeyboardSection.tsx";
 import { providerNames } from "./providers.ts";
 import { takeStartFocus } from "../../ui/start-focus.ts";
 import rows from "../rows/rows.module.css";
@@ -87,6 +88,7 @@ export function SettingsScreen() {
       <AccountSection />
       <AppearanceSection />
       <FeedbackSection />
+      <KeyboardSection />
       <DataSection />
     </section>
   );

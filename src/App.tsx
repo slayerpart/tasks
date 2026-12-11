@@ -13,10 +13,16 @@ import {
   useRoute,
   type Route,
 } from "./app/router.ts";
-import { ListSwitcher, loadLazyScreens, SettingsScreen } from "./app/lazy-screens.tsx";
+import {
+  ListSwitcher,
+  loadLazyScreens,
+  SettingsScreen,
+  ShortcutsDialog,
+} from "./app/lazy-screens.tsx";
 import { useAppSnapshot, useAppStore } from "./app/store-context.tsx";
 import { useFeedback } from "./feedback/feedback-context.tsx";
 import { ListsScreen } from "./features/lists/ListsScreen.tsx";
+import { fromPortal, isTyping } from "./features/rows/events.ts";
 import type { SwitcherChoice } from "./features/switcher/ListSwitcher.tsx";
 import { TaskListScreen } from "./features/tasks/TaskListScreen.tsx";
 import * as commands from "./model/commands.ts";
@@ -142,6 +148,8 @@ export function App() {
     };
   }, []);
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
   function openSwitcher(): void {
     setSwitcherOpen(true);
   }
@@ -164,7 +172,21 @@ export function App() {
   return (
     <LazyMotion features={loadMotionFeatures} strict>
       <MotionConfig reducedMotion="user">
-        <main className={styles["main"]}>
+        <main
+          className={styles["main"]}
+          onKeyDown={(event) => {
+            // "?" shows the keyboard shortcuts. Like N, it works only while the focus is in the
+            // app (WCAG 2.1.4), and not while the user types or another dialog or menu is open.
+            const plainKey = !event.altKey && !event.ctrlKey && !event.metaKey;
+            if (event.key !== "?" || !plainKey || event.defaultPrevented) return;
+            if (fromPortal(event) || isTyping(event.target)) return;
+            if (event.target instanceof Element && event.target.closest("dialog, [role='menu']")) {
+              return;
+            }
+            event.preventDefault();
+            setShortcutsOpen(true);
+          }}
+        >
           {/* The old screen learns the move from `custom`, so its rows know where to go. */}
           <AnimatePresence initial={false} custom={shown.transition}>
             <ScreenTransition
@@ -213,6 +235,14 @@ export function App() {
                 setSwitcherOpen(false);
               }}
               onFocusLost={focusScreen}
+            />
+          </Suspense>
+          <Suspense fallback={null}>
+            <ShortcutsDialog
+              open={shortcutsOpen}
+              onClose={() => {
+                setShortcutsOpen(false);
+              }}
             />
           </Suspense>
           <p className={styles["saveError"]} role="status">

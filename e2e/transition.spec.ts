@@ -78,7 +78,7 @@ test("going up during the open animation shows the lists, and only them", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lists");
   await expect(link(page, "Tasks")).toBeFocused();
   // When all animations are done, one screen is left.
-  await expect(page.locator("section")).toHaveCount(1);
+  await expect(page.locator("[data-screen]")).toHaveCount(1);
 });
 
 test("the lists screen keeps its scroll position when the user comes back up", async ({ page }) => {
