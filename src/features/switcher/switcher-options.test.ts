@@ -16,6 +16,7 @@ function lists(...titles: string[]): DisplayList[] {
     },
     heat: 0,
     openCount: 0,
+    completedCount: 0,
   }));
 }
 

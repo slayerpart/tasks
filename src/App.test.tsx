@@ -907,7 +907,7 @@ describe("lists screen", () => {
     await user.click(actions("Tasks"));
     await user.click(screen.getByRole("menuitem", { name: "Complete all" }));
 
-    expect(lists()).toEqual([["Tasks", "0 open tasks"]]);
+    expect(lists()).toEqual([["Tasks", "0 open tasks, 2 of 2 done"]]);
     expect(screen.getByText("Completed 2 tasks in “Tasks”")).toBeDefined();
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(lists()).toEqual([["Tasks", "2 open tasks"]]);

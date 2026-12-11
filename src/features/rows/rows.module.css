@@ -423,6 +423,21 @@ a.title {
   grid-area: 1 / 1;
 }
 
+/* The share of completed tasks in a list. */
+.progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 3px;
+  background: currentColor;
+  /* Transparent, so it adds information without taking the attention from the title. */
+  opacity: 0.4;
+  scale: var(--progress, 0) 1;
+  transform-origin: left;
+  pointer-events: none;
+  transition: scale 400ms ease-out;
+}
+
 /* A line, not a text decoration, so it can draw from the start of the title to its end. */
 .row[data-kind="completed"] .titleText {
   background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 2px;
@@ -772,7 +787,8 @@ a.title {
   .checkBox,
   .actions,
   .delete,
-  .handle {
+  .handle,
+  .progress {
     transition: none;
   }
 

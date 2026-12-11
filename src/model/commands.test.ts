@@ -286,7 +286,7 @@ describe("list commands", () => {
     expect(mutation.mutationId).not.toBe(draftId);
   });
 
-  it("counts the open tasks of each list and spreads the heat over the lists", () => {
+  it("counts the open and completed tasks of each list and spreads the heat over the lists", () => {
     const context = testContext();
     const created = stateWithList(context);
     let state = addTasks(created.state, context, created.listId, ["Milk", "Bread"]);
@@ -296,10 +296,15 @@ describe("list commands", () => {
     state = run(state, commands.createList(state, context, 1, "Work"));
 
     expect(
-      displayLists(state).map(({ list, heat, openCount }) => [list.title, heat, openCount]),
+      displayLists(state).map(({ list, heat, openCount, completedCount }) => [
+        list.title,
+        heat,
+        openCount,
+        completedCount,
+      ]),
     ).toEqual([
-      ["Groceries", 0, 1],
-      ["Work", 0.2, 0],
+      ["Groceries", 0, 1, 1],
+      ["Work", 0.2, 0, 0],
     ]);
   });
 });

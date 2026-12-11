@@ -34,21 +34,24 @@ export interface DisplayList {
   /** 0 for the first list. It reaches 1 only with 6 or more lists. */
   readonly heat: number;
   readonly openCount: number;
+  readonly completedCount: number;
 }
 
-/** The visible lists in their order, with the number of open tasks of each. */
+/** The visible lists in their order, with the number of open and completed tasks of each. */
 export function displayLists(state: State): readonly DisplayList[] {
   const openCounts = new Map<ListId, number>();
+  const completedCounts = new Map<ListId, number>();
   for (const task of state.tasks.values()) {
-    if (task.deletedAt === null && task.completedAt === null) {
-      openCounts.set(task.listId, (openCounts.get(task.listId) ?? 0) + 1);
-    }
+    if (task.deletedAt !== null) continue;
+    const counts = task.completedAt === null ? openCounts : completedCounts;
+    counts.set(task.listId, (counts.get(task.listId) ?? 0) + 1);
   }
   const lists = visibleLists(state);
   return lists.map((list, index) => ({
     list,
     heat: heatAt(index, lists.length),
     openCount: openCounts.get(list.id) ?? 0,
+    completedCount: completedCounts.get(list.id) ?? 0,
   }));
 }
 

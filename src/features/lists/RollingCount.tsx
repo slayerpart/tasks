@@ -1,15 +1,12 @@
-import { AnimatePresence, m, useReducedMotion, type Variants } from "motion/react";
-import { useEffect, useState } from "react";
+import { AnimatePresence, m, type Variants } from "motion/react";
+import { useState } from "react";
 import type { ListId } from "../../model/types.ts";
 import { rowSpring } from "../../ui/motion.ts";
-import { transitionTiming } from "../../ui/ScreenTransition.tsx";
 import styles from "../rows/rows.module.css";
+import { useArrivedValue } from "./use-arrived-value.ts";
 
 /** The counts that the lists screen showed last in this session. */
 const lastShown = new Map<ListId, number>();
-
-/** A count that changed while the screen was away rolls when the screen has come in. */
-const arriveDelayMs = transitionTiming.enterDelayMs + transitionTiming.enterMs;
 
 /** 1 when the count goes up, -1 when it goes down. */
 type Direction = 1 | -1;
@@ -33,30 +30,12 @@ interface RollingCountProps {
  * from a text next to it.
  */
 export function RollingCount({ listId, value }: RollingCountProps) {
-  const reducedMotion = useReducedMotion();
-  const [from] = useState(() => lastShown.get(listId));
-  const [arrived, setArrived] = useState(
-    () => from === undefined || from === value || reducedMotion === true,
-  );
-  const shown = arrived ? value : (from ?? value);
+  const shown = useArrivedValue(lastShown, listId, value);
   const [last, setLast] = useState<{ shown: number; direction: Direction }>({
     shown,
     direction: 1,
   });
   if (last.shown !== shown) setLast({ shown, direction: shown < last.shown ? -1 : 1 });
-
-  useEffect(() => {
-    lastShown.set(listId, value);
-  }, [listId, value]);
-  useEffect(() => {
-    if (arrived) return;
-    const timer = window.setTimeout(() => {
-      setArrived(true);
-    }, arriveDelayMs);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [arrived]);
 
   return (
     <span className={styles["count"]} aria-hidden="true">

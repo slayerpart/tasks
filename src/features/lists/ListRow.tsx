@@ -17,6 +17,7 @@ import { TitleInput, type CommitReason } from "../rows/TitleInput.tsx";
 import { useLongPress, type PointerStart } from "../rows/use-long-press.ts";
 import { SwipeIcon } from "../rows/SwipeIcon.tsx";
 import { useSwipe } from "../rows/use-swipe.ts";
+import { ProgressBar } from "./ProgressBar.tsx";
 import { RollingCount } from "./RollingCount.tsx";
 
 export type ListControl = "open" | "menu";
@@ -28,7 +29,7 @@ interface ListRowProps {
   readonly renaming: boolean;
   /** Only one row is in the tab order. Arrow keys move between rows. */
   readonly tabbable: boolean;
-  /** An ID for the text that tells the number of open tasks. */
+  /** An ID for the text that tells the number of open tasks and the progress. */
   readonly countId: string;
   readonly onOpen: () => void;
   readonly onCompleteAll: () => void;
@@ -79,7 +80,8 @@ export function ListRow({
   pinchSide,
   pulse,
 }: ListRowProps) {
-  const { list, heat, openCount } = item;
+  const { list, heat, openCount, completedCount } = item;
+  const taskCount = openCount + completedCount;
   const tabIndex = tabbable ? 0 : -1;
   const reducedMotion = useReducedMotion();
   const leaving = use(ScreenLeavingContext);
@@ -144,7 +146,8 @@ export function ListRow({
             tabIndex={tabIndex}
             data-control="open"
             // The name is the visible title, so voice control finds the link by it.
-            // The number alone tells less, so screen readers get "3 open tasks" after it.
+            // The number alone tells less, so screen readers get "3 open tasks, 4 of 7 done"
+            // after it.
             aria-describedby={countId}
             // A long press picks the row up. It must not open the link menu of the browser.
             draggable={false}
@@ -161,6 +164,7 @@ export function ListRow({
         {/* Real text, so screen readers also read it while they move through the page. */}
         <span id={countId} className={styles["visuallyHidden"]}>
           {`${String(openCount)} open ${openCount === 1 ? "task" : "tasks"}`}
+          {completedCount > 0 && `, ${String(completedCount)} of ${String(taskCount)} done`}
         </span>
         <Menu
           label={`Actions for ${list.title}`}
@@ -186,6 +190,7 @@ export function ListRow({
             <path d="M5 8h14M5 12h14M5 16h14" />
           </svg>
         </span>
+        <ProgressBar listId={list.id} value={taskCount === 0 ? 0 : completedCount / taskCount} />
       </m.div>
       {pulse !== null && <span key={pulse} className={styles["pulse"]} aria-hidden="true" />}
     </m.li>

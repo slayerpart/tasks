@@ -1,0 +1,22 @@
+import type { ListId } from "../../model/types.ts";
+import styles from "../rows/rows.module.css";
+import { useArrivedValue } from "./use-arrived-value.ts";
+
+/** The shares that the lists screen showed last in this session. */
+const lastShown = new Map<ListId, number>();
+
+interface ProgressBarProps {
+  readonly listId: ListId;
+  /** The share of completed tasks, from 0 to 1. */
+  readonly value: number;
+}
+
+/**
+ * A thin line along the bottom edge of a list that grows with the share of completed tasks,
+ * also when the user completed them on another screen. Screen readers get the progress from
+ * the count text of the row.
+ */
+export function ProgressBar({ listId, value }: ProgressBarProps) {
+  const shown = useArrivedValue(lastShown, listId, value);
+  return <span className={styles["progress"]} style={{ "--progress": shown }} aria-hidden="true" />;
+}

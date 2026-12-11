@@ -33,7 +33,7 @@ function link(page: Page, title: string) {
   return page.getByRole("list", { name: "Lists" }).getByRole("link", { name: title, exact: true });
 }
 
-/** The lists in order, with the number of open tasks of each. */
+/** The lists in order, with the number of open tasks and the progress of each. */
 function readLists(page: Page): Promise<string[]> {
   return page
     .getByRole("list", { name: "Lists" })
@@ -69,7 +69,7 @@ test.describe("on touch", () => {
 
     await swipe(link(page, "Tasks"), 160);
 
-    await expect.poll(() => readLists(page)).toEqual(["Tasks: 0 open tasks"]);
+    await expect.poll(() => readLists(page)).toEqual(["Tasks: 0 open tasks, 2 of 2 done"]);
     await expect(page.getByRole("heading", listsHeading)).toBeVisible();
     await expect(toast(page)).toContainText("Completed 2 tasks in “Tasks”");
     await toast(page).getByRole("button", { name: "Undo" }).click();
@@ -245,7 +245,7 @@ test("a count that changed on the list screen rolls to its new number after the 
 
   await page.getByRole("link", { name: "Lists" }).click();
 
-  await expect(link(page, "Tasks")).toHaveAccessibleDescription("1 open task");
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("1 open task, 1 of 2 done");
   await expect.poll(() => visibleCount(page, "Tasks")).toBe("1");
   const seen = await page.evaluate(
     () => (window as unknown as { seenCounts: string[] }).seenCounts,
@@ -253,6 +253,94 @@ test("a count that changed on the list screen rolls to its new number after the 
   // The old number shows first, and then the new one rolls in. During the roll, both show.
   expect(seen[0]).toBe("2");
   expect(seen.at(-1)).toBe("1");
+});
+
+/**
+ * The share of the row that the progress line fills. The line is only a picture, so it has no
+ * role. Screen readers get the progress from the description of the link.
+ */
+function progressShare(page: Page, title: string): Promise<number> {
+  return link(page, title).evaluate((element) => {
+    const content = element.parentElement;
+    const line = content?.querySelector('[style*="--progress"]');
+    if (content === null || line === null || line === undefined) return Number.NaN;
+    return line.getBoundingClientRect().width / content.getBoundingClientRect().width;
+  });
+}
+
+/** Completes tasks in a list, and goes back to the lists screen. */
+async function completeIn(page: Page, list: string, titles: readonly string[]): Promise<void> {
+  await link(page, list).click();
+  // The lists screen leaves. Only the new lists screen after the way back counts.
+  await transitionDone(page);
+  for (const title of titles) {
+    await page.getByRole("checkbox", { name: title }).dispatchEvent("click");
+  }
+  await page.getByRole("link", { name: "Lists" }).click();
+}
+
+test("a list shows the share of its completed tasks in a thin line", async ({ page }) => {
+  await addTasksTo(page, "Tasks", ["Milk", "Bread", "Eggs", "Tea"]);
+  expect(await progressShare(page, "Tasks")).toBe(0);
+
+  await completeIn(page, "Tasks", ["Milk"]);
+
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("3 open tasks, 1 of 4 done");
+  await expect.poll(() => progressShare(page, "Tasks")).toBeCloseTo(0.25);
+
+  await completeIn(page, "Tasks", ["Bread", "Eggs", "Tea"]);
+
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("0 open tasks, 4 of 4 done");
+  await expect.poll(() => progressShare(page, "Tasks")).toBeCloseTo(1);
+});
+
+test("the progress line grows after the way back, so the user sees the change", async ({
+  page,
+}) => {
+  await addTasksTo(page, "Tasks", ["Milk", "Bread"]);
+  await link(page, "Tasks").click();
+  // The lists screen leaves. Only the new lists screen after the way back counts.
+  await transitionDone(page);
+  // Record each share that the new lists screen gives the list, from its first render.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenShares: seen });
+    const record = () => {
+      const anchor = [...document.querySelectorAll("a")].find(
+        (element) => element.textContent === "Tasks" && element.closest("li") !== null,
+      );
+      const line = anchor?.parentElement?.querySelector<HTMLElement>('[style*="--progress"]');
+      const share = line?.style.getPropertyValue("--progress");
+      if (share !== undefined && share !== seen.at(-1)) seen.push(share);
+    };
+    new MutationObserver(record).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+  });
+
+  await page.getByRole("checkbox", { name: "Milk" }).dispatchEvent("click");
+
+  await page.getByRole("link", { name: "Lists" }).click();
+
+  await expect.poll(() => progressShare(page, "Tasks")).toBeCloseTo(0.5);
+  const seen = await page.evaluate(
+    () => (window as unknown as { seenShares: string[] }).seenShares,
+  );
+  // The old share shows first, and then the line grows to the new one.
+  expect(seen).toEqual(["0", "0.5"]);
+});
+
+test("with reduced motion, the progress line shows the new share at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await addTasksTo(page, "Tasks", ["Milk", "Bread"]);
+
+  await completeIn(page, "Tasks", ["Milk"]);
+
+  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
+  expect(await progressShare(page, "Tasks")).toBeCloseTo(0.5);
 });
 
 test("a list that an undo brings back lights up", async ({ page }) => {
