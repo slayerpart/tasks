@@ -26,7 +26,7 @@ import { fromPortal, isTyping } from "./features/rows/events.ts";
 import type { SwitcherChoice } from "./features/switcher/ListSwitcher.tsx";
 import { TaskListScreen } from "./features/tasks/TaskListScreen.tsx";
 import * as commands from "./model/commands.ts";
-import type { ListId } from "./model/types.ts";
+import type { ListId, TaskId } from "./model/types.ts";
 import { SyncStatusBar } from "./sync/SyncStatusBar.tsx";
 import { ScreenTransition, type Transition } from "./ui/ScreenTransition.tsx";
 import { isSwitcherKey } from "./ui/shortcuts.ts";
@@ -55,7 +55,8 @@ function transitionBetween(from: Route, to: Route): Transition | null {
 
 /**
  * Gives the focus to the row with this ID on the screen on display, for example after its
- * title field has closed. Without that row, the screen takes the focus, as when it opens.
+ * title field has closed, or after the switcher found it. Without that row, the screen takes
+ * the focus, as when it opens.
  */
 function focusScreen(rowId: string | null): void {
   const screen = document.querySelector("main [data-screen]:not([inert])");
@@ -68,6 +69,8 @@ function focusScreen(rowId: string | null): void {
   focusElement(row ?? screen?.querySelector<HTMLElement>('section[tabindex="-1"]'), {
     preventScroll: true,
   });
+  // A found task can be below the fold. A new screen keeps the focused row in view itself.
+  row?.scrollIntoView({ block: "nearest" });
 }
 
 export function App() {
@@ -149,6 +152,8 @@ export function App() {
   }, []);
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  /** The task that the switcher found. Its row lights up one time, so the user sees it. */
+  const [foundTaskId, setFoundTaskId] = useState<TaskId | null>(null);
 
   function openSwitcher(): void {
     setSwitcherOpen(true);
@@ -164,9 +169,10 @@ export function App() {
       feedback.sounds.play("add");
       feedback.haptics.tap();
       switchList(creation.listId);
-    } else if (choice.listId !== shownListId) {
-      switchList(choice.listId);
+      return;
     }
+    if (choice.kind === "task") setFoundTaskId(choice.taskId);
+    if (choice.listId !== shownListId) switchList(choice.listId);
   }
 
   return (
@@ -197,7 +203,14 @@ export function App() {
               scrollY={screen.screen === "lists" ? savedListsScroll() : 0}
             >
               {list !== null ? (
-                <TaskListScreen list={list} onFindList={openSwitcher} />
+                <TaskListScreen
+                  list={list}
+                  onFindList={openSwitcher}
+                  foundTaskId={foundTaskId}
+                  onFoundShown={() => {
+                    setFoundTaskId(null);
+                  }}
+                />
               ) : screen.screen === "settings" ? (
                 <Suspense fallback={null}>
                   <SettingsScreen />
@@ -234,7 +247,7 @@ export function App() {
               onClose={() => {
                 setSwitcherOpen(false);
               }}
-              onFocusLost={focusScreen}
+              onFocusRow={focusScreen}
             />
           </Suspense>
           <Suspense fallback={null}>

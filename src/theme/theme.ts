@@ -52,9 +52,9 @@ function same(color: Color): SchemeColor {
 }
 
 /** The soft shadow under white row letters. */
-const darkShadow = "oklch(19% 0.017 285 / 0.6)";
+const darkShadow = "oklch(19% 0.017 285 / 0.35)";
 /** The soft shadow under dark row letters. */
-const lightShadow = "oklch(100% 0 0 / 0.6)";
+const lightShadow = "oklch(100% 0 0 / 0.35)";
 
 /** The neutral colors of the screens. Most themes change only the rows and the accent. */
 const neutral = {

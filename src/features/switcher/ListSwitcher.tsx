@@ -1,14 +1,20 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useAppSnapshot } from "../../app/store-context.tsx";
 import { displayLists } from "../../model/selectors.ts";
-import type { ListId } from "../../model/types.ts";
+import type { ListId, TaskId } from "../../model/types.ts";
 import styles from "./ListSwitcher.module.css";
-import { switcherOptions, type SwitcherOption } from "./switcher-options.ts";
+import {
+  switcherOptions,
+  switcherTasks,
+  type FoundTask,
+  type SwitcherOption,
+} from "./switcher-options.ts";
 import { focusElement } from "../../ui/input-modality.ts";
 
 /** What the user chose in the switcher. */
 export type SwitcherChoice =
   | { readonly kind: "list"; readonly listId: ListId }
+  | { readonly kind: "task"; readonly listId: ListId; readonly taskId: TaskId }
   | { readonly kind: "create"; readonly title: string };
 
 interface ListSwitcherProps {
@@ -19,24 +25,27 @@ interface ListSwitcherProps {
   readonly onChoose: (choice: SwitcherChoice) => void;
   readonly onClose: () => void;
   /**
-   * Called when the element that had the focus before the switcher opened is gone. `rowId` is
-   * the row that had it, for example a row whose title field has closed.
+   * Gives the focus to a row of the screen on display, after the switcher has closed: the
+   * chosen task, or the row that had the focus before the switcher opened when its element is
+   * gone, for example a row whose title field has closed. `null` is the screen itself.
    */
-  readonly onFocusLost: (rowId: string | null) => void;
+  readonly onFocusRow: (rowId: string | null) => void;
 }
 
 function tasksText(count: number): string {
   return `${String(count)} open ${count === 1 ? "task" : "tasks"}`;
 }
 
-function resultsText(count: number): string {
-  if (count === 0) return "No matching lists";
-  return `${String(count)} ${count === 1 ? "list" : "lists"}`;
+function resultsText(lists: number, tasks: number): string {
+  if (lists === 0 && tasks === 0) return "No matching lists or tasks";
+  const listsText = `${String(lists)} ${lists === 1 ? "list" : "lists"}`;
+  if (tasks === 0) return listsText;
+  return `${listsText}, ${String(tasks)} ${tasks === 1 ? "task" : "tasks"}`;
 }
 
 /**
- * A dialog that finds a list by its title and shows it. When no title is the same as the
- * search, it can also create a list with that title. The keyboard works as in the WAI-ARIA
+ * A dialog that finds a list or a task by its title and shows it. When no list title is the
+ * same as the search, it can also create a list with that title. The keyboard works as in the WAI-ARIA
  * combobox pattern: the focus stays in the search field, and the arrow keys move the active
  * option.
  */
@@ -45,12 +54,14 @@ export function ListSwitcher({
   currentListId,
   onChoose,
   onClose,
-  onFocusLost,
+  onFocusRow,
 }: ListSwitcherProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   /** The element to focus again when the switcher closes, or null while it is closed. */
   const returnFocus = useRef<Element | null>(null);
   const returnRow = useRef<string | null>(null);
+  /** The chosen task. It takes the focus when the switcher closes. */
+  const chosenTask = useRef<TaskId | null>(null);
   // Each open starts with an empty search. The old content stays during the close animation.
   const [session, setSession] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);
@@ -77,13 +88,19 @@ export function ListSwitcher({
     returnFocus.current = null;
     // Escape has closed the dialog already. A choice closes it here.
     dialog.close();
+    const task = chosenTask.current;
+    chosenTask.current = null;
+    if (task !== null) {
+      onFocusRow(task);
+      return;
+    }
     // The element can be gone, or be on a screen that leaves.
     if (back instanceof HTMLElement && back.isConnected && back.closest("[inert]") === null) {
       focusElement(back, { preventScroll: true });
     } else {
-      onFocusLost(returnRow.current);
+      onFocusRow(returnRow.current);
     }
-  }, [open, onFocusLost]);
+  }, [open, onFocusRow]);
 
   return (
     <dialog
@@ -103,7 +120,10 @@ export function ListSwitcher({
         key={session}
         open={open}
         currentListId={currentListId}
-        onChoose={onChoose}
+        onChoose={(choice) => {
+          chosenTask.current = choice.kind === "task" ? choice.taskId : null;
+          onChoose(choice);
+        }}
       />
     </dialog>
   );
@@ -130,23 +150,111 @@ function SwitcherContent({ open, currentListId, onChoose }: SwitcherContentProps
   const emptyId = `${baseId}-empty`;
   const optionId = (index: number) => `${baseId}-option-${String(index)}`;
 
-  const options = switcherOptions(displayLists(state), search);
+  const lists = displayLists(state);
+  // An empty search shows only the lists, so it does not need the tasks.
+  const tasks = search.trim() === "" ? [] : switcherTasks(state, lists);
+  const options = switcherOptions(lists, tasks, search);
   // -1 when there is no option.
   const activeIndex = Math.min(active, options.length - 1);
   const expanded = options.length > 0;
-  const found = options.filter((option) => option.kind === "list").length;
+  const foundLists = options.filter((option) => option.kind === "list").length;
+  const foundTasks = options.filter((option) => option.kind === "task").length;
 
   useLayoutEffect(() => {
-    listboxRef.current?.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+    const optionElements = listboxRef.current?.querySelectorAll('[role="option"]');
+    optionElements?.[activeIndex]?.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
 
   function choose(option: SwitcherOption): void {
     onChoose(
       option.kind === "list"
         ? { kind: "list", listId: option.item.list.id }
-        : { kind: "create", title: option.title },
+        : option.kind === "task"
+          ? { kind: "task", listId: option.item.list.list.id, taskId: option.item.task.id }
+          : { kind: "create", title: option.title },
     );
   }
+
+  function renderOption(option: SwitcherOption, index: number) {
+    return (
+      <li
+        key={
+          option.kind === "list"
+            ? option.item.list.id
+            : option.kind === "task"
+              ? option.item.task.id
+              : "create"
+        }
+        id={optionId(index)}
+        className={styles["option"]}
+        role="option"
+        aria-selected={index === activeIndex}
+        onPointerMove={(event) => {
+          if (event.pointerType === "mouse" && index !== activeIndex) setActive(index);
+        }}
+        onClick={() => {
+          choose(option);
+        }}
+      >
+        {option.kind === "list" ? (
+          <>
+            <span
+              className={styles["swatch"]}
+              style={{ "--heat": option.item.heat }}
+              aria-hidden="true"
+            />
+            <span className={styles["title"]}>{option.item.list.title}</span>
+            {option.item.list.id === currentListId && (
+              <span className={styles["current"]} aria-hidden="true">
+                Current
+              </span>
+            )}
+            <span className={styles["count"]} aria-hidden="true">
+              {option.item.openCount}
+            </span>
+            {/* Real text with commas, so screen readers pause after the title. */}
+            <span className={styles["visuallyHidden"]}>
+              {option.item.list.id === currentListId && ", current list"}
+              {`, ${tasksText(option.item.openCount)}`}
+            </span>
+          </>
+        ) : option.kind === "task" ? (
+          <TaskOption item={option.item} />
+        ) : (
+          <>
+            <svg
+              className={styles["plus"]}
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span className={styles["title"]}>{`Create list “${option.title}”`}</span>
+          </>
+        )}
+      </li>
+    );
+  }
+
+  // With tasks, labels tell the lists from the tasks. Each option keeps its place in `options`.
+  const indexed = options.map((option, index) => ({ option, index }));
+  const listOptions = indexed.filter(({ option }) => option.kind === "list");
+  const taskOptions = indexed.filter(({ option }) => option.kind === "task");
+  const createOptions = indexed.filter(({ option }) => option.kind === "create");
+  const group = (label: string, items: typeof indexed) =>
+    items.length > 0 && (
+      <li role="presentation" key={label}>
+        <ul className={styles["group"]} role="group" aria-labelledby={`${baseId}-${label}`}>
+          <li id={`${baseId}-${label}`} className={styles["groupLabel"]} role="presentation">
+            {label}
+          </li>
+          {items.map(({ option, index }) => renderOption(option, index))}
+        </ul>
+      </li>
+    );
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
@@ -175,8 +283,8 @@ function SwitcherContent({ open, currentListId, onChoose }: SwitcherContentProps
           type="text"
           role="combobox"
           // The name is the visible placeholder, so voice control finds the field by it.
-          aria-label="Find or create a list"
-          placeholder="Find or create a list"
+          aria-label="Find a list or task"
+          placeholder="Find a list or task"
           aria-describedby={expanded ? undefined : emptyId}
           aria-autocomplete="list"
           aria-expanded={expanded}
@@ -207,59 +315,10 @@ function SwitcherContent({ open, currentListId, onChoose }: SwitcherContentProps
             event.preventDefault();
           }}
         >
-          {options.map((option, index) => (
-            <li
-              key={option.kind === "list" ? option.item.list.id : "create"}
-              id={optionId(index)}
-              className={styles["option"]}
-              role="option"
-              aria-selected={index === activeIndex}
-              onPointerMove={(event) => {
-                if (event.pointerType === "mouse" && index !== activeIndex) setActive(index);
-              }}
-              onClick={() => {
-                choose(option);
-              }}
-            >
-              {option.kind === "list" ? (
-                <>
-                  <span
-                    className={styles["swatch"]}
-                    style={{ "--heat": option.item.heat }}
-                    aria-hidden="true"
-                  />
-                  <span className={styles["title"]}>{option.item.list.title}</span>
-                  {option.item.list.id === currentListId && (
-                    <span className={styles["current"]} aria-hidden="true">
-                      Current
-                    </span>
-                  )}
-                  <span className={styles["count"]} aria-hidden="true">
-                    {option.item.openCount}
-                  </span>
-                  {/* Real text with commas, so screen readers pause after the title. */}
-                  <span className={styles["visuallyHidden"]}>
-                    {option.item.list.id === currentListId && ", current list"}
-                    {`, ${tasksText(option.item.openCount)}`}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <svg
-                    className={styles["plus"]}
-                    viewBox="0 0 24 24"
-                    width="20"
-                    height="20"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                  <span className={styles["title"]}>{`Create list “${option.title}”`}</span>
-                </>
-              )}
-            </li>
-          ))}
+          {taskOptions.length === 0
+            ? listOptions.map(({ option, index }) => renderOption(option, index))
+            : [group("Lists", listOptions), group("Tasks", taskOptions)]}
+          {createOptions.map(({ option, index }) => renderOption(option, index))}
         </ul>
       ) : (
         <p id={emptyId} className={styles["empty"]}>
@@ -267,8 +326,46 @@ function SwitcherContent({ open, currentListId, onChoose }: SwitcherContentProps
         </p>
       )}
       <p className={styles["visuallyHidden"]} role="status">
-        {resultsText(found)}
+        {resultsText(foundLists, foundTasks)}
       </p>
     </div>
+  );
+}
+
+/** A task that the search found, with its list. A completed task is marked as done. */
+function TaskOption({ item }: { item: FoundTask }) {
+  const done = item.task.completedAt !== null;
+  return (
+    <>
+      {done ? (
+        <svg
+          className={styles["done"]}
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M6.5 12.5l3.75 3.75L17.5 8.5" />
+        </svg>
+      ) : (
+        <span
+          className={styles["swatch"]}
+          style={{ "--heat": item.list.heat }}
+          aria-hidden="true"
+        />
+      )}
+      <span className={styles["title"]} data-done={done || undefined}>
+        {item.task.title}
+      </span>
+      <span className={styles["listName"]} aria-hidden="true">
+        {item.list.list.title}
+      </span>
+      {/* Real text with commas, so screen readers pause after the title. */}
+      <span className={styles["visuallyHidden"]}>
+        {`, in ${item.list.list.title}`}
+        {done && ", done"}
+      </span>
+    </>
   );
 }

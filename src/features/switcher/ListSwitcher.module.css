@@ -123,6 +123,22 @@
   list-style: none;
 }
 
+/* With tasks in the results, labels tell the lists from the tasks. */
+.group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupLabel {
+  padding: 0.625rem 0.75rem 0.25rem;
+  color: var(--color-completed-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .option {
   display: flex;
   align-items: center;
@@ -157,7 +173,9 @@
   );
 }
 
-.plus {
+/* A completed task has a check mark in place of the color of its list. */
+.plus,
+.done {
   flex: none;
   margin-inline: -0.25rem;
   fill: none;
@@ -173,6 +191,28 @@
   overflow-wrap: anywhere;
 }
 
+/* A completed task looks as it does in its list. */
+.title[data-done] {
+  color: var(--color-completed-text);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.done {
+  color: var(--color-completed-text);
+}
+
+/* The list of a found task. A long name wraps and takes at most half of the row. */
+.listName {
+  flex: none;
+  max-inline-size: 45%;
+  color: var(--color-completed-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
 .current,
 .count {
   flex: none;
@@ -184,7 +224,7 @@
 }
 
 /* The muted color has too little contrast on the fill of the active option. */
-.option[aria-selected="true"] :is(.current, .count) {
+.option[aria-selected="true"] :is(.current, .count, .listName, .done, .title[data-done]) {
   color: inherit;
 }
 

@@ -67,9 +67,18 @@ interface TaskListScreenProps {
   readonly list: TaskList;
   /** Opens the list switcher. */
   readonly onFindList: () => void;
+  /** A task that the list switcher found. Its row lights up one time. */
+  readonly foundTaskId: TaskId | null;
+  /** Called after the found task has lit up. */
+  readonly onFoundShown: () => void;
 }
 
-export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
+export function TaskListScreen({
+  list,
+  onFindList,
+  foundTaskId,
+  onFoundShown,
+}: TaskListScreenProps) {
   const store = useAppStore();
   const feedback = useFeedback();
   const { state } = useAppSnapshot();
@@ -102,6 +111,13 @@ export function TaskListScreen({ list, onFindList }: TaskListScreenProps) {
   const onRemoteChange = useEffectEvent((taskIds: readonly TaskId[]) => {
     pulse.pulse(taskIds);
   });
+  const showFound = useEffectEvent((taskId: TaskId) => {
+    pulse.pulse([taskId]);
+    onFoundShown();
+  });
+  useEffect(() => {
+    if (foundTaskId !== null) showFound(foundTaskId);
+  }, [foundTaskId]);
   useEffect(
     () =>
       store.onRemoteChange(({ taskIds }) => {

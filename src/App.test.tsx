@@ -1041,7 +1041,7 @@ describe("list switcher", () => {
   }
 
   function activeOption(): string {
-    const combobox = screen.getByRole("combobox", { name: "Find or create a list" });
+    const combobox = screen.getByRole("combobox", { name: "Find a list or task" });
     const id = combobox.getAttribute("aria-activedescendant") ?? "";
     return document.getElementById(id)?.querySelector("span:not([aria-hidden])")?.textContent ?? "";
   }
@@ -1053,7 +1053,7 @@ describe("list switcher", () => {
     await user.keyboard("{Control>}k{/Control}");
 
     expect(switcher()).not.toBeNull();
-    const combobox = screen.getByRole("combobox", { name: "Find or create a list" });
+    const combobox = screen.getByRole("combobox", { name: "Find a list or task" });
     expect(document.activeElement).toBe(combobox);
     const options = within(screen.getByRole("listbox", { name: "Lists" }));
     expect(options.getAllByRole("option")).toHaveLength(3);
@@ -1107,7 +1107,7 @@ describe("list switcher", () => {
 
     await user.click(screen.getByRole("button", { name: "Go to list" }));
     await user.keyboard("Trip to Rome");
-    expect(screen.getByText("No matching lists")).toBeDefined();
+    expect(screen.getByText("No matching lists or tasks")).toBeDefined();
     expect(activeOption()).toBe("Create list “Trip to Rome”");
     await user.keyboard("{Enter}");
 
@@ -1164,7 +1164,7 @@ describe("list switcher", () => {
     expect(document.activeElement).toBe(region);
 
     await user.keyboard("{Control>}k{/Control}");
-    expect(screen.getByRole("combobox", { name: "Find or create a list" })).toHaveProperty(
+    expect(screen.getByRole("combobox", { name: "Find a list or task" })).toHaveProperty(
       "value",
       "",
     );
