@@ -32,6 +32,12 @@ export const transitionTiming = {
   reducedMs: 150,
   /** How long the title of the list takes to fly between the row and the screen title. */
   titleMs: 320,
+  /** How long the color of an opened list takes to grow from its row to the whole screen. */
+  growMs: 260,
+  /** How long that color then takes to fade to the color of the screen. */
+  fadeMs: 200,
+  /** The tasks of an opened list wait this long, so the color has nearly filled the screen. */
+  openDelayMs: 220,
 } as const satisfies Record<string, number>;
 
 type Phase = "enter" | "leave";
@@ -64,6 +70,57 @@ function titleEnds(
   return isOneLine(source) && isOneLine(target) ? { source, target } : null;
 }
 
+/**
+ * The row of the list that opens, on the lists screen that leaves. Its color grows into the new
+ * screen. Without it, for example for a list that the switcher has just created, the screens
+ * change as between two lists of the cascade.
+ */
+function openingRow(transition: Transition): HTMLElement | null {
+  if (transition.kind !== "open") return null;
+  const leaving = document.querySelector<HTMLElement>('[data-phase="leave"][data-screen="lists"]');
+  const rows = leaving?.querySelectorAll<HTMLElement>("[data-row-id]") ?? [];
+  return [...rows].find((row) => row.dataset["rowId"] === transition.listId) ?? null;
+}
+
+/**
+ * Lets the color of the opened row grow up and down until it fills the screen, and then fade to
+ * the color of the screen, so the list screen is the inside of the row. The color is behind the
+ * new screen and in front of the old one. Returns a function that removes it at once.
+ */
+function growRow(frame: HTMLElement, row: HTMLElement): () => void {
+  const box = row.getBoundingClientRect();
+  const surface = row.querySelector('[data-control="open"]')?.parentElement ?? row;
+  const cover = document.createElement("div");
+  cover.className = styles["cover"] ?? "";
+  cover.setAttribute("aria-hidden", "true");
+  cover.style.background = getComputedStyle(surface).backgroundColor;
+  frame.prepend(cover);
+  const top = Math.max(0, box.top);
+  const bottom = Math.max(0, window.innerHeight - box.bottom);
+  const { growMs, fadeMs } = transitionTiming;
+  const animation = cover.animate(
+    [
+      {
+        clipPath: `inset(${String(top)}px 0 ${String(bottom)}px 0)`,
+        opacity: 1,
+        easing: "cubic-bezier(0.2, 0.9, 0.25, 1)",
+      },
+      {
+        clipPath: "inset(0 0 0 0)",
+        opacity: 1,
+        offset: growMs / (growMs + fadeMs),
+        easing: "ease-out",
+      },
+      { clipPath: "inset(0 0 0 0)", opacity: 0 },
+    ],
+    { duration: growMs + fadeMs, fill: "both" },
+  );
+  return () => {
+    animation.cancel();
+    cover.remove();
+  };
+}
+
 /** Read at the start of each move, so a change of the setting counts at once. */
 function prefersReducedMotion(): boolean {
   return (
@@ -87,7 +144,7 @@ function isTransition(value: unknown): value is Transition {
  * properties. CSS runs the animations, on `translate` and `opacity`, so they never collide with
  * the transforms of Motion, a drag or a pinch. Returns the time until the last row is done.
  */
-function prepare(frame: HTMLElement, phase: Phase, transition: Transition) {
+function prepare(frame: HTMLElement, phase: Phase, transition: Transition, grows: boolean) {
   const reduced = prefersReducedMotion();
   const timing = transitionTiming;
   const lists = frame.dataset["screen"] === "lists";
@@ -99,13 +156,17 @@ function prepare(frame: HTMLElement, phase: Phase, transition: Transition) {
       : -1;
   // Rows below the viewport do not add to the cascade, so a long list does not feel slow.
   const visible = rows.filter((row) => row.getBoundingClientRect().top < window.innerHeight);
-  const base = phase === "enter" ? timing.enterDelayMs : 0;
+  const base = phase === "enter" ? (grows ? timing.openDelayMs : timing.enterDelayMs) : 0;
   let last = 0;
 
   rows.forEach((row, index) => {
     let shift: number;
     let delay: number;
-    if (lists && index === anchor) {
+    if (lists && grows) {
+      // The color of the opened row grows over the lists, so they stay where they are.
+      shift = 0;
+      delay = 0;
+    } else if (lists && index === anchor) {
       // The row of the opened list stays in its place and only fades. Its title flies to the
       // title of the list screen, and back. On the way back, the row is there at once, so the
       // white title lands on its color.
@@ -129,11 +190,20 @@ function prepare(frame: HTMLElement, phase: Phase, transition: Transition) {
     row.style.setProperty("--cascade-delay", `${String(delay)}ms`);
   });
 
-  const duration = reduced ? timing.reducedMs : phase === "enter" ? timing.enterMs : timing.leaveMs;
+  const duration = reduced
+    ? timing.reducedMs
+    : phase === "enter"
+      ? timing.enterMs
+      : // The lists stay until the color of the opened row covers them.
+        grows
+        ? timing.growMs
+        : timing.leaveMs;
   frame.style.setProperty("--transition-ms", `${String(duration)}ms`);
   frame.style.setProperty("--transition-delay", `${String(base)}ms`);
   frame.dataset["phase"] = phase;
   frame.dataset["transition"] = transition.kind;
+  if (grows) frame.dataset["grows"] = "";
+  else delete frame.dataset["grows"];
   if (reduced) frame.dataset["reduced"] = "";
   else delete frame.dataset["reduced"];
   return last + duration;
@@ -175,12 +245,14 @@ export function ScreenTransition({ screen, transition, scrollY, children }: Scre
     let timer = 0;
     let cancelled = false;
     let landTitle: (() => void) | null = null;
+    let removeCover: (() => void) | null = null;
     let releaseTimer = 0;
     const finish = () => {
       cancelled = true;
       window.clearTimeout(timer);
       window.clearTimeout(releaseTimer);
       landTitle?.();
+      removeCover?.();
       // A screen that already leaves keeps its leave animation.
       if (frame.dataset["phase"] === "enter") delete frame.dataset["phase"];
       window.removeEventListener("pointerdown", press, true);
@@ -218,7 +290,9 @@ export function ScreenTransition({ screen, transition, scrollY, children }: Scre
         focused.scrollIntoView({ block: "nearest" });
       }
       if (transition === null || MotionGlobalConfig.skipAnimations === true) return;
-      const duration = prepare(frame, "enter", transition);
+      const row = prefersReducedMotion() ? null : openingRow(transition);
+      const duration = prepare(frame, "enter", transition, row !== null);
+      if (row !== null) removeCover = growRow(frame, row);
       const ends = prefersReducedMotion() ? null : titleEnds(frame, transition);
       if (ends !== null) landTitle = flyTitle(ends.source, ends.target, transitionTiming.titleMs);
       timer = window.setTimeout(finish, Math.max(duration, transitionTiming.titleMs));
@@ -253,7 +327,12 @@ export function ScreenTransition({ screen, transition, scrollY, children }: Scre
       frame.style.top = `${String(box.top)}px`;
       frame.style.left = `${String(box.left)}px`;
       frame.style.width = `${String(box.width)}px`;
-      duration = prepare(frame, "leave", exit);
+      // The opened row is on this screen, so its color can grow over it.
+      const grows =
+        exit.kind === "open" &&
+        !prefersReducedMotion() &&
+        frame.querySelector(`[data-row-id="${exit.listId}"]`) !== null;
+      duration = prepare(frame, "leave", exit, grows);
     }
     leaveTimer.current = window.setTimeout(remove, duration);
   }, [present, exit]);

@@ -160,7 +160,11 @@ export function ListRow({
             <span className={styles["titleLines"]}>{list.title}</span>
           </a>
         )}
-        <RollingCount listId={list.id} value={openCount} />
+        <RollingCount
+          listId={list.id}
+          value={openCount}
+          done={openCount === 0 && completedCount > 0}
+        />
         {/* Real text, so screen readers also read it while they move through the page. */}
         <span id={countId} className={styles["visuallyHidden"]}>
           {`${String(openCount)} open ${openCount === 1 ? "task" : "tasks"}`}

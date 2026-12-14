@@ -343,6 +343,80 @@ test("with reduced motion, the progress line shows the new share at once", async
   expect(await progressShare(page, "Tasks")).toBeCloseTo(0.5);
 });
 
+/** True when the row of the list shows the check mark of a done list in place of its count. */
+function showsDoneMark(page: Page, title: string): Promise<boolean> {
+  return link(page, title).evaluate(
+    (element) => element.nextElementSibling?.querySelector("svg") != null,
+  );
+}
+
+/** The opacity of the progress line of the list. */
+function progressOpacity(page: Page, title: string): Promise<string> {
+  return link(page, title).evaluate((element) => {
+    const line = element.parentElement?.querySelector('[style*="--progress"]');
+    return line == null ? "" : getComputedStyle(line).opacity;
+  });
+}
+
+test("a done list shows a check mark in place of its count, and its line fades", async ({
+  page,
+}) => {
+  // A list without tasks is not done.
+  expect(await showsDoneMark(page, "Tasks")).toBe(false);
+  await addTasksTo(page, "Tasks", ["Milk", "Bread"]);
+
+  await completeIn(page, "Tasks", ["Milk", "Bread"]);
+
+  await expect.poll(() => showsDoneMark(page, "Tasks")).toBe(true);
+  await expect.poll(() => visibleCount(page, "Tasks")).toBe("");
+  await expect.poll(() => progressOpacity(page, "Tasks")).toBe("0");
+  await expect(link(page, "Tasks")).toHaveAccessibleDescription("0 open tasks, 2 of 2 done");
+
+  // A task that opens again takes the check mark away.
+  await completeIn(page, "Tasks", ["Milk"]);
+
+  await expect.poll(() => visibleCount(page, "Tasks")).toBe("1");
+  await expect.poll(() => showsDoneMark(page, "Tasks")).toBe(false);
+  await expect.poll(() => progressOpacity(page, "Tasks")).toBe("0.4");
+});
+
+test("the check mark comes after the way back, so the user sees the list get done", async ({
+  page,
+}) => {
+  await addTasksTo(page, "Tasks", ["Milk"]);
+  await link(page, "Tasks").click();
+  // The lists screen leaves. Only the new lists screen after the way back counts.
+  await transitionDone(page);
+  // Record what the count of the new lists screen shows, from its first render.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenMarks: seen });
+    const record = () => {
+      const anchor = [...document.querySelectorAll("a")].find(
+        (element) => element.textContent === "Tasks" && element.closest("li") !== null,
+      );
+      const count = anchor?.nextElementSibling;
+      if (count == null) return;
+      const shown = count.querySelector("svg") === null ? count.textContent : "check";
+      if (shown !== seen.at(-1)) seen.push(shown);
+    };
+    new MutationObserver(record).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await page.getByRole("checkbox", { name: "Milk" }).dispatchEvent("click");
+
+  await page.getByRole("link", { name: "Lists" }).click();
+
+  await expect.poll(() => showsDoneMark(page, "Tasks")).toBe(true);
+  const seen = await page.evaluate(() => (window as unknown as { seenMarks: string[] }).seenMarks);
+  // The old number shows first, and then the check mark draws in its place.
+  expect(seen[0]).toBe("1");
+  expect(seen.at(-1)).toBe("check");
+});
+
 test("a list that an undo brings back lights up", async ({ page }) => {
   await addLists(page, ["Groceries"]);
   if (!(await page.getByRole("button", { name: "Actions for Groceries" }).isVisible())) {

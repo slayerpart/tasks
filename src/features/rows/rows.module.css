@@ -423,6 +423,21 @@ a.title {
   grid-area: 1 / 1;
 }
 
+/* The check mark of a done list, in the place and color of the number. */
+.doneMark {
+  inline-size: 1em;
+  block-size: 1em;
+  align-self: center;
+  fill: none;
+  stroke: currentColor;
+  /* As heavy as the bold digits. */
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* The soft shadow of the row text. An SVG has no text shadow. */
+  filter: drop-shadow(0 1px 1.5px var(--color-row-text-shadow, transparent));
+}
+
 /* The share of completed tasks in a list. */
 .progress {
   position: absolute;
@@ -435,7 +450,17 @@ a.title {
   scale: var(--progress, 0) 1;
   transform-origin: left;
   pointer-events: none;
-  transition: scale 400ms ease-out;
+  transition:
+    scale 400ms ease-out,
+    opacity 300ms ease-out;
+}
+
+/* A full line fades after it has filled the row. The check mark of the count tells the rest. */
+.progress[data-full] {
+  opacity: 0;
+  transition:
+    scale 400ms ease-out,
+    opacity 300ms ease-out 350ms;
 }
 
 /* A line, not a text decoration, so it can draw from the start of the title to its end. */
