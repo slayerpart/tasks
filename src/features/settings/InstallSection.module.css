@@ -1,0 +1,21 @@
+.steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+/* The Share icon of iOS, so the user finds the button. */
+.icon {
+  display: inline-block;
+  /* A margin, not a space, so screen readers read "Tap Share." */
+  margin-inline: 0.1em 0.05em;
+  vertical-align: -0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

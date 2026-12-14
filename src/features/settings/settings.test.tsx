@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App.tsx";
 import { loadLazyScreens } from "../../app/lazy-screens.tsx";
+import { InstallProvider } from "../../app/install-context.tsx";
 import { openAppStore } from "../../app/store.ts";
 import { StoreProvider } from "../../app/store-context.tsx";
 import { FeedbackProvider, FeedbackSettingsProvider } from "../../feedback/feedback-context.tsx";
@@ -12,6 +13,7 @@ import { AppearanceProvider } from "../../theme/appearance-context.tsx";
 import { SyncProvider } from "../../sync/sync-context.tsx";
 import { createFakeSync, type FakeSyncState } from "../../test/fake-sync.ts";
 import { createMemoryLocalStore } from "../../test/memory-local-store.ts";
+import { noInstall } from "../../test/no-install.ts";
 import { createRecordingFeedback } from "../../test/recording-feedback.ts";
 
 const ada = { id: "user-ada", email: "ada@example.com", name: "Ada" };
@@ -30,7 +32,9 @@ async function renderAt(path: string, sync: Partial<FakeSyncState> = {}) {
         <SyncProvider engine={fake.engine} account={fake.account}>
           <AppearanceProvider store={createAppearanceStore(window, document.createElement("div"))}>
             <FeedbackSettingsProvider store={createFeedbackSettingsStore(window)}>
-              <App />
+              <InstallProvider store={noInstall}>
+                <App />
+              </InstallProvider>
             </FeedbackSettingsProvider>
           </AppearanceProvider>
         </SyncProvider>

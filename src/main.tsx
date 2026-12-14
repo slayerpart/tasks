@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { createInstallStore } from "./app/install.ts";
+import { InstallProvider } from "./app/install-context.tsx";
 import { forgetRoute, openList, parseRoute, startRouting } from "./app/router.ts";
 import { openAppStore } from "./app/store.ts";
 import { browserCommandContext } from "./model/commands.ts";
@@ -43,6 +45,8 @@ async function main(): Promise<void> {
   document.addEventListener("touchstart", () => undefined, { passive: true });
   // The app starts without a network. A new version waits for the next start.
   registerSW({ immediate: true });
+  // Before the first await, so the install offer of the browser cannot come first.
+  const install = createInstallStore(window);
   startRouting();
 
   // A new device starts with the tutorial, in the words of its input.
@@ -99,7 +103,9 @@ async function main(): Promise<void> {
           <SyncProvider engine={engine} account={account}>
             <AppearanceProvider store={appearance}>
               <FeedbackSettingsProvider store={feedbackSettings}>
-                <App />
+                <InstallProvider store={install}>
+                  <App />
+                </InstallProvider>
               </FeedbackSettingsProvider>
             </AppearanceProvider>
           </SyncProvider>
