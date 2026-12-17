@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { startWithEmptyList, transitionDone } from "./app.ts";
+import { startWithEmptyList } from "./app.ts";
 
 const listsHeading = { level: 1, name: "Lists" } as const;
 
@@ -103,106 +103,6 @@ test("the lists screen keeps its scroll position when the user comes back up", a
   await expect(page.getByRole("heading", listsHeading)).toBeAttached();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(scrolled, 0);
   await expect(link(page, "List 18")).toBeInViewport();
-});
-
-interface Cover {
-  readonly color: string;
-  /** The first clip of the color, as `inset(top 0 bottom 0)`. */
-  readonly from: string;
-}
-
-/**
- * Records the color that grows from an opened row: a decoration in a screen, outside its
- * content, that the move adds and removes again.
- */
-async function recordCovers(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const covers: Cover[] = [];
-    Object.assign(window, { covers });
-    new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
-          if (
-            !(node instanceof HTMLElement) ||
-            node.parentElement?.dataset["screen"] === undefined
-          ) {
-            continue;
-          }
-          const animation = node.getAnimations()[0];
-          const first =
-            animation?.effect instanceof KeyframeEffect ? animation.effect.getKeyframes()[0] : null;
-          covers.push({
-            color: getComputedStyle(node).backgroundColor,
-            from: typeof first?.["clipPath"] === "string" ? first["clipPath"] : "",
-          });
-        }
-      }
-    }).observe(document.body, { subtree: true, childList: true });
-  });
-}
-
-function covers(page: Page): Promise<Cover[]> {
-  return page.evaluate(() => (window as unknown as { covers: Cover[] }).covers);
-}
-
-/** The color of the row of the list, and its top and bottom edges. */
-function rowOf(page: Page, title: string) {
-  return link(page, title).evaluate((element) => {
-    const surface = element.parentElement;
-    const box = element.closest("li")?.getBoundingClientRect();
-    return {
-      color: surface === null ? "" : getComputedStyle(surface).backgroundColor,
-      top: box?.top ?? 0,
-      bottom: window.innerHeight - (box?.bottom ?? 0),
-    };
-  });
-}
-
-test("the color of an opened list grows from its row over the screen", async ({ page }) => {
-  await addLists(page, ["Groceries", "Work"]);
-  const row = await rowOf(page, "Work");
-  await recordCovers(page);
-
-  await link(page, "Work").click();
-
-  await expect(page.getByRole("heading", { level: 1, name: "Work" })).toBeVisible();
-  await expect.poll(() => covers(page)).toHaveLength(1);
-  const [cover] = await covers(page);
-  expect(cover?.color).toBe(row.color);
-  expect(cover?.from).toBe(`inset(${String(row.top)}px 0px ${String(row.bottom)}px)`);
-  await transitionDone(page);
-  // The color is gone after the move, so the list screen has its own color again.
-  await expect(page.locator("[data-screen] > div[aria-hidden]")).toHaveCount(0);
-});
-
-test("the way back up, and a reduced motion, have no growing color", async ({ page }) => {
-  await addLists(page, ["Work"]);
-  await recordCovers(page);
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await link(page, "Work").click();
-  await expect(page.getByRole("heading", { level: 1, name: "Work" })).toBeVisible();
-  await transitionDone(page);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.getByRole("link", { name: "Lists" }).click();
-  await expect(page.getByRole("heading", listsHeading)).toBeVisible();
-  await transitionDone(page);
-
-  expect(await covers(page)).toEqual([]);
-});
-
-test("a key during the growing color ends it at once", async ({ page, hasTouch }) => {
-  test.skip(hasTouch, "Touch screens have no keyboard.");
-  await addLists(page, ["Work"]);
-
-  const cover = page.locator("[data-screen] > div[aria-hidden]");
-  await link(page, "Work").click({ noWaitAfter: true });
-  await expect(cover).toHaveCount(1);
-
-  await page.keyboard.press("ArrowDown");
-
-  // At once, not after the time of the move.
-  expect(await cover.count()).toBe(0);
 });
 
 test("with reduced motion, the rows do not move", async ({ page }) => {

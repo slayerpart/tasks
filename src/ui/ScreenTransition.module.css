@@ -84,22 +84,6 @@
   animation: fadeOut 100ms ease-out both;
 }
 
-/*
- * The color of an opened list. It grows from the row to the whole screen, behind the new
- * screen and in front of the old one.
- */
-.cover {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-
-/* The lists stay where they are while the color of the opened list grows over them. */
-.frame[data-grows][data-phase="leave"] [data-row-id] {
-  animation: none;
-}
-
 /* With reduced motion, the whole screen only fades. Rows do not move. */
 .frame[data-reduced][data-phase="enter"] {
   animation: fadeIn var(--transition-ms) ease-out both;
